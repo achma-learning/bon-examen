@@ -248,6 +248,11 @@ document.querySelector('.app').innerHTML = `
     <input id="q" type="search" placeholder="Examen ou bilan… (nfs, crp, ecbu, prénatal)" autocomplete="off" spellcheck="false" aria-label="Rechercher un examen">
     <span class="hint"><kbd>/</kbd> <kbd>Ctrl K</kbd></span>
   </div>
+  <div class="views" id="views" role="tablist" title="Affichage (M)">
+    <button type="button" data-v="simple" title="Simple : examens courants à cocher">Simple</button>
+    <button type="button" data-v="assist" title="Assisté : bilans types guidés">Assisté</button>
+    <button type="button" data-v="full" title="Complet : tout le catalogue">Complet</button>
+  </div>
   <div class="tools">
     <button class="btn quiet" id="bSet" title="En-tête de la feuille ( , )">⚙ <span class="lbl">En-tête</span></button>
     <button class="btn quiet" id="bHelp" title="Raccourcis clavier ( ? )">⌨ <span class="lbl">Raccourcis</span></button>
@@ -313,7 +318,11 @@ document.body.insertAdjacentHTML('beforeend', `
     <div class="f"><label for="s_lieu">Fait à (lieu)</label><input type="text" id="s_lieu" placeholder="vide = pointillés"></div>
     <div class="f"><label for="s_extra">Page 2</label><select id="s_extra">
       <option value="on">Ajouter un bon vierge en page 2 (2 pages par impression)</option>
+      <option value="blank">Ajouter une page 2 vide (feuille blanche)</option>
       <option value="off">Imprimer seulement le bon du patient (1 page)</option></select></div>
+    <div class="f"><label for="s_prev">Avant d'imprimer</label><select id="s_prev">
+      <option value="on">Montrer l'aperçu des pages (recommandé)</option>
+      <option value="off">Imprimer directement</option></select></div>
     <div class="f"><label for="s_paper">Format d'impression par défaut</label><select id="s_paper">
       <option value="a5">A5 (148 × 210 mm) : demi-feuille, recommandé</option>
       <option value="a4">A4 (210 × 297 mm)</option></select></div>
@@ -337,16 +346,27 @@ document.body.insertAdjacentHTML('beforeend', `
   <div class="db" id="dPreBody"></div>
   <div class="df"><span><kbd>1</kbd>… cocher / décocher · <kbd>Échap</kbd> annuler</span><button class="btn pri" value="ok">Ajouter <span class="k">↵</span></button></div>
 </form></dialog>
+<dialog id="dPrev" class="dprev"><form method="dialog">
+  <div class="dh"><b id="pvTitle">Aperçu</b><span class="pvmsg" id="pvMsg"></span><button class="btn quiet" value="x" aria-label="Fermer">✕</button></div>
+  <div class="pvb" id="pvBody"><div id="pvZoom"></div></div>
+  <div class="df"><span>Pour un PDF : choisissez « Enregistrer au format PDF » comme imprimante.</span>
+    <button class="btn" value="x">Modifier <span class="k">Échap</span></button>
+    <button class="btn" type="button" id="pvFmt">A4 <span class="k">F</span></button>
+    <button class="btn pri" value="ok">Imprimer <span class="k">↵</span></button></div>
+</form></dialog>
 <dialog id="dHelp"><form method="dialog">
   <div class="dh"><b>Raccourcis clavier</b><button class="btn quiet" value="x" aria-label="Fermer">✕</button></div>
   <div class="db"><div class="keys">
     <h4>Partout</h4>
     <span><kbd>/</kbd> ou <kbd>Ctrl K</kbd></span><span>Rechercher un examen ou un bilan</span>
-    <span><kbd>Ctrl ↵</kbd> ou <kbd>Ctrl P</kbd></span><span>Imprimer le bon (A5 par défaut ; A4 automatiquement si la liste est trop longue)</span>
+    <span><kbd>Ctrl ↵</kbd> ou <kbd>Ctrl P</kbd></span><span>Aperçu des pages, puis <kbd>↵</kbd> pour imprimer (A5 par défaut ; A4 automatiquement si la liste est trop longue)</span>
+    <span><kbd>M</kbd></span><span>Changer d'affichage : Simple (examens courants) → Assisté (bilans types) → Complet</span>
     <span><kbd>Ctrl ⇧ ↵</kbd></span><span>Imprimer une fois dans l'autre format (A4 ↔ A5)</span>
     <span><kbd>Alt 1</kbd>…<kbd>Alt 9</kbd></span><span>Ajouter le bilan type n°1…9</span>
     <span><kbd>Ctrl Z</kbd></span><span>Annuler le dernier ajout / retrait</span>
     <span><kbd>Échap</kbd></span><span>Effacer la recherche, puis quitter le champ</span>
+    <h4>Dans l'aperçu</h4>
+    <span><kbd>↵</kbd> · <kbd>F</kbd> · <kbd>Échap</kbd></span><span>Imprimer · Basculer A5 / A4 · Revenir pour modifier</span>
     <h4>Dans la recherche</h4>
     <span><kbd>↑</kbd> <kbd>↓</kbd></span><span>Se déplacer dans les résultats</span>
     <span><kbd>↵</kbd></span><span>Cocher / décocher et vider la recherche</span>
@@ -409,6 +429,9 @@ function render(keepCursor) {
     /* browse view */
     const item = id => { const x = BYID[id], r = rows.push({ t: 'item', id }) - 1;
       return `<div class="it ${sel.has(id) ? 'on' : ''}" data-r="${r}">${cb()}<span>${esc(x.label)}</span></div>`; };
+    if (VIEW === 'simple') html = simpleHTML(item);
+    else if (VIEW === 'assist') html = assistHTML();
+    else {
     if (COMMON.length) html += `<div class="cblock common" id="c-common"><h2>Examens courants</h2><div class="groups"><div class="grp">${COMMON.map(item).join('')}</div></div></div>`;
     CAT.forEach((c, ci) => {
       html += `<div class="cblock" id="c${ci}"><h2>${esc(c.c)}</h2><div class="groups">` + c.g.map((g, gi) => {
@@ -416,6 +439,7 @@ function render(keepCursor) {
         return `<div class="grp"><div class="gh" data-g="${ci}.${gi}" title="Tout cocher / décocher"><span class="cb ${n === ids.length ? 'all' : n ? 'part' : ''}"></span>${esc(g.n)}</div>${ids.map(item).join('')}</div>`;
       }).join('') + '</div></div>';
     });
+    }
     if (!keepCursor) cur = -1;
   } else {
     /* ranked results */
@@ -461,6 +485,48 @@ function toggleKeepView(id, keep) {
 }
 function clearQuery() { $('q').value = ''; render(); }
 
+/* ---------- views: simple (common exams only) · assisted (bilans types, step by step) · full catalogue ---------- */
+const VIEWS = ['simple', 'assist', 'full'];
+let VIEW = VIEWS.includes(store.get('view', '')) ? store.get('view', '') : 'assist';
+/* simple list: the centre-de-santé common exams, or (CHU) the exams that appear most in the bilans types */
+const SIMPLE = COMMON.length ? COMMON
+  : Object.entries(POP).sort((a, b) => b[1] - a[1]).slice(0, 36).map(a => a[0]).sort((a, b) => ITEMS.indexOf(BYID[a]) - ITEMS.indexOf(BYID[b]));
+const findHint = `<p class="vfind">Un autre examen ? Tapez <kbd>/</kbd> puis son nom : les ${ITEMS.length} examens du catalogue sont accessibles.</p>`;
+function simpleHTML(item) {
+  const byC = {}; SIMPLE.forEach(id => (byC[BYID[id].c] ??= []).push(id));
+  return `<div class="vhead"><h2>Examens courants</h2><span>Cliquez pour cocher. Le bon se remplit à droite.</span></div>
+    <div class="simple">${Object.entries(byC).map(([c, ids]) => `<div class="grp"><div class="gh2">${esc(c.charAt(0) + c.slice(1).toLowerCase())}</div>${ids.map(item).join('')}</div>`).join('')}</div>${findHint}`;
+}
+function stepsHTML() {
+  const st = [[!!val('p_nom'), 'Patient', '<kbd>N</kbd> nom, âge, renseignements'],
+    [sel.size > 0 || !!val('p_autres'), 'Bilan type', '<kbd>1</kbd>…<kbd>9</kbd> ou clic sur une carte'],
+    [false, 'Aperçu et impression', '<kbd>Ctrl ↵</kbd> ou <kbd>P</kbd>']];
+  const next = st.findIndex(x => !x[0]);
+  return st.map(([ok, t, h], i) => `<div class="step ${ok ? 'ok' : i === next ? 'now' : ''}"><span class="n">${ok ? '✓' : i + 1}</span><span><b>${t}</b><small>${h}</small></span></div>`).join('');
+}
+const renderSteps = () => { const e = $('steps'); if (e) e.innerHTML = stepsHTML(); };
+function assistHTML() {
+  const card = (p, i) => {
+    const r = rows.push({ t: 'preset', p }) - 1, lab = id => SHORT[BYID[id].label] || BYID[id].label;
+    const n = p.ids.length, nopt = (p.opt || []).length + (p.autres || []).length;
+    return `<div class="it card${p.src ? ' reco' : ''}" data-r="${r}">${i < 9 ? `<kbd>${i + 1}</kbd>` : '<span class="nk"></span>'}<div>
+      <b>${esc(p.name)}</b><small>${n} examen${n > 1 ? 's' : ''}${nopt ? ` + ${nopt} selon le contexte` : ''}${p.src ? ' · RecoMédicales' : ''}${p.mine ? ' · personnel' : ''}</small>
+      <span class="ex">${esc(p.ids.slice(0, 6).map(lab).join(', '))}${n > 6 ? '…' : ''}</span></div></div>`;
+  };
+  return `<div class="steps" id="steps">${stepsHTML()}</div>
+    <div class="vhead"><h2>Choisissez un bilan type</h2><span>Les bilans RecoMédicales demandent le contexte (HTA, traitement…) avant d'ajouter.</span></div>
+    <div class="cards">${allPresets().map(card).join('')}</div>${findHint}`;
+}
+function setView(v, quiet) {
+  VIEW = v; store.set('view', v);
+  document.body.classList.remove(...VIEWS.map(x => 'v-' + x)); document.body.classList.add('v-' + v);
+  document.querySelectorAll('#views [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (qv()) clearQuery(); else render();
+  $('cat').scrollTop = 0;
+  if (!quiet) toast({ simple: 'Affichage simple : examens courants', assist: 'Affichage assisté : bilans types', full: 'Affichage complet : tout le catalogue' }[v]);
+}
+const cycleView = () => setView(VIEWS[(VIEWS.indexOf(VIEW) + 1) % VIEWS.length]);
+
 /* ---------- side panels ---------- */
 function renderPresets() {
   const list = allPresets();
@@ -491,10 +557,10 @@ function renderBar() {
   const S = (k, t) => `<span>${k} ${t}</span>`;
   $('bar').innerHTML = (inSearch
     ? S('<kbd>↑</kbd><kbd>↓</kbd>', 'naviguer') + S('<kbd>↵</kbd>', 'cocher') + S('<kbd>⇧↵</kbd>', 'cocher et continuer') + S('<kbd>⌫</kbd>', 'retirer le dernier') + S('<kbd>Échap</kbd>', 'effacer')
-    : S('<kbd>/</kbd>', 'rechercher') + S('<kbd>N</kbd>', 'patient') + S('<kbd>1</kbd>–<kbd>9</kbd>', 'bilans types') + S('<kbd>U</kbd>', 'urgent') + S('<kbd>Ctrl ↵</kbd>', 'imprimer') + S('<kbd>F</kbd>', 'A5/A4') + S('<kbd>X</kbd>', 'nouveau'))
+    : S('<kbd>/</kbd>', 'rechercher') + S('<kbd>N</kbd>', 'patient') + S('<kbd>1</kbd>–<kbd>9</kbd>', 'bilans types') + S('<kbd>U</kbd>', 'urgent') + S('<kbd>Ctrl ↵</kbd>', 'imprimer') + S('<kbd>F</kbd>', 'A5/A4') + S('<kbd>X</kbd>', 'nouveau') + S('<kbd>M</kbd>', 'affichage'))
     + `<span class="sp">${S('<kbd>?</kbd>', 'tous les raccourcis')}</span>`;
 }
-function refresh() { render(true); renderNav(); renderSel(); saveDraft(); renderFmt(); }
+function refresh() { render(true); renderNav(); renderSel(); saveDraft(); renderFmt(); renderSteps(); }
 
 /* ---------- presets ---------- */
 function applyPresetObj(p) {
@@ -569,14 +635,14 @@ const syncUrg = () => $('urgL').classList.toggle('on', $('p_urg').checked);
 
 /* ---------- settings ---------- */
 if (store.get('logo_v', 0) < 2) { store.set('s_logo', 'msps'); store.set('logo_v', 2); }   // one-time switch to the MSPS logo (user request)
-const SETS = ['s_ville', 's_region', 's_deleg', 's_etab', 's_svc', 's_lieu', 's_logo', 's_paper', 's_extra'].filter(id => $(id));
+const SETS = ['s_ville', 's_region', 's_deleg', 's_etab', 's_svc', 's_lieu', 's_logo', 's_paper', 's_extra', 's_prev'].filter(id => $(id));
 SETS.forEach(id => {
   const v = store.get(id, null);
   if (v !== null) $(id).value = v;
   else if (id === 's_region') $(id).value = '6';             // Marrakech-Safi
   if (id === 's_logo' && !$(id).value) $(id).value = 'msps';
   if (id === 's_paper' && !$(id).value) $(id).value = 'a5';
-  if (id === 's_extra' && !$(id).value) $(id).value = 'on';
+  if ((id === 's_extra' || id === 's_prev') && !$(id).value) $(id).value = 'on';
   ['change', 'input'].forEach(ev => $(id).addEventListener(ev, () => { store.set(id, $(id).value); renderNotice(); renderFmt(); }));
 });
 function syncPick() { document.querySelectorAll('#logoPick [data-l]').forEach(b => b.classList.toggle('on', b.dataset.l === $('s_logo').value)); }
@@ -673,10 +739,11 @@ function sheetHTML() {
     ${v('p_autres') ? `<div class="sh-other"><b>Autres examens :</b>\n${esc(v('p_autres'))}</div>` : PAD ? '<div class="sh-other"><b>Autres examens :</b><div class="ln"></div><div class="ln"></div></div>' : ''}
     <div class="sh-foot"><div class="fait">Fait à ${val('s_lieu') ? '<b>' + esc(val('s_lieu')) + '</b>' : '..............................'}, le ${faitDate()}</div><div class="sig">Cachet et signature du médecin</div></div>`;
 }
-const extraPage = () => !$('s_extra') || $('s_extra').value !== 'off';
+const extraPage = () => { const v = $('s_extra') ? $('s_extra').value : 'on'; return v === 'off' ? false : v === 'blank' ? 'blank' : true; };
 function buildSheet(only1) {
   let html = `<div class="pg">${sheetHTML()}</div>`;
-  if (!PAD && !only1 && extraPage()) {                          // page 2: empty bon for the next patient / handwriting
+  if (!PAD && !only1 && extraPage() === 'blank') html += '<div class="pg blank"></div>';   // page 2: blank sheet
+  else if (!PAD && !only1 && extraPage()) {                     // page 2: empty bon for the next patient / handwriting
     PAD = PAD_COMMON = true;
     try { html += `<div class="pg">${sheetHTML()}</div>`; } finally { PAD = PAD_COMMON = false; }
   }
@@ -701,20 +768,66 @@ function fits(f) {            // render off-screen at the exact printable width 
 const pick = pref => pref === 'a5' && !fits('a5') ? 'a4' : pref;
 let printing = null, printedSnap = null;
 const snapNow = () => JSON.stringify([[...sel], DRAFT_F.map(id => $(id).value), $('p_urg').checked]);
-function doPrint(other) {
+function doPrint(other, direct) {
   if (!sel.size && !val('p_autres')) { toast('Aucun examen sélectionné'); return; }
-  const pref = other ? (paper() === 'a5' ? 'a4' : 'a5') : paper(), f = pick(pref);
+  const pref = other ? (paper() === 'a5' ? 'a4' : 'a5') : paper();
+  if (!direct && previewOn()) { openPreview(pref); return; }
+  const f = pick(pref);
   printing = f; setPage(f); buildSheet(); printedSnap = snapNow();
   if (f !== pref) toast('Liste trop longue pour un A5 : impression en A4');
   window.print();
 }
+/* preview: the real #sheet (same DOM, same CSS as on paper) moved into a dialog, pages drawn at their paper size and zoomed to fit */
+const previewOn = () => !$('s_prev') || $('s_prev').value !== 'off';
+let pv = null;                 // { f, pad } while the preview is open
+function openPreview(pref, pad) {
+  if (pad) PAD = true;
+  const f = pick(pref);
+  pv = { f, pad: !!pad };
+  setPage(f); buildSheet(!!pad);
+  const n = $('sheet').querySelectorAll('.pg').length;
+  $('pvTitle').textContent = `Aperçu · ${f.toUpperCase()} · ${n} page${n > 1 ? 's' : ''}${pad ? ' · bon vierge' : ''}`;
+  $('pvMsg').textContent = f !== pref ? 'Liste trop longue pour un A5 : passé en A4' : (n > 1 ? (extraPage() === 'blank' ? 'Page 2 : vide' : 'Page 2 : bon vierge pour le patient suivant') : '');
+  $('pvFmt').innerHTML = `${f === 'a5' ? 'A4' : 'A5'} <span class="k">F</span>`;
+  $('pvZoom').appendChild($('sheet'));
+  if (!$('dPrev').open) $('dPrev').showModal();
+  fitPreview();
+}
+function fitPreview() {
+  const P = PAGE[pv.f], b = $('pvBody'), z = $('pvZoom'), mm = 96 / 25.4, n = $('sheet').querySelectorAll('.pg').length;
+  z.style.zoom = 1;
+  const w = n * P.w * mm + (n - 1) * 24 + 40, h = P.h * mm + 40;
+  z.style.zoom = Math.min(1.25, (b.clientWidth) / w, (b.clientHeight) / h).toFixed(3);
+}
+function closePreview() {
+  document.body.appendChild($('sheet')); $('pvZoom').style.zoom = '';
+  const was = pv; pv = null;
+  if (was && was.pad && !printing) PAD = false;
+  return was;
+}
+$('pvFmt').onclick = () => { if (pv) openPreview(pv.f === 'a5' ? 'a4' : 'a5', pv.pad); };
+$('dPrev').addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) { if (e.key === 'Enter' || e.key === 'p' || e.key === 'P') { e.preventDefault(); $('dPrev').close('ok'); } return; }
+  if (e.key === 'Enter') { e.preventDefault(); $('dPrev').close('ok'); }
+  else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); $('pvFmt').click(); }
+});
+$('dPrev').addEventListener('close', () => {
+  const ok = $('dPrev').returnValue === 'ok', was = closePreview(); $('dPrev').returnValue = '';
+  if (!ok || !was) return;
+  printing = was.f; setPage(was.f);
+  if (was.pad) PAD = true; else printedSnap = snapNow();
+  buildSheet(was.pad);
+  setTimeout(() => window.print(), 30);           // let the dialog finish closing first
+});
+window.addEventListener('resize', () => { if (pv) fitPreview(); });
 window.addEventListener('beforeprint', () => { if (!printing) { const f = pick(paper()); setPage(f); buildSheet(); } });  // browser menu
 window.addEventListener('afterprint', () => {
-  toast(PAD ? `Bon vierge imprimé en ${(printing || paper()).toUpperCase()}` : `Imprimé en ${(printing || paper()).toUpperCase()}${extraPage() ? ' (+ bon vierge en page 2)' : ''} · X = nouvelle demande`);
+  toast(PAD ? `Bon vierge imprimé en ${(printing || paper()).toUpperCase()}` : `Imprimé en ${(printing || paper()).toUpperCase()}${extraPage() === 'blank' ? ' (+ page 2 vide)' : extraPage() ? ' (+ bon vierge en page 2)' : ''} · X = nouvelle demande`);
   printing = null; PAD = false;
 });
 /* blank checklist sheet: header + empty patient fields + boxes to tick by hand (common exams, or the current selection) */
 function printPad() {
+  if (previewOn()) { openPreview(paper(), true); return; }
   PAD = true;
   const f = pick(paper()); printing = f; setPage(f); buildSheet();
   toast(sel.size ? 'Bon vierge avec votre sélection comme liste à cocher' : 'Bon vierge : examens courants à cocher');
@@ -724,6 +837,7 @@ let fmtT;
 function renderFmt() {        // live indicator on the format button, debounced (builds the sheet off-screen)
   clearTimeout(fmtT);
   fmtT = setTimeout(() => {
+    if (pv) return;              // never rebuild #sheet under an open preview
     const b = $('bFmt'), p = paper(), over = p === 'a5' && (sel.size || val('p_autres')) && !fits('a5');
     b.textContent = over ? 'A5 → A4' : p.toUpperCase();
     b.classList.toggle('warn', !!over);
@@ -786,6 +900,7 @@ $('catnav').addEventListener('click', e => {
   const t = $(a.dataset.c === 'common' ? 'c-common' : 'c' + a.dataset.c); t && t.scrollIntoView({ block: 'start' });
 });
 $('bPrint').onclick = e => doPrint(e.shiftKey); $('bFmt').onclick = toggleFmt; $('bCopy').onclick = copyText; $('bNew').onclick = () => newRequest();
+$('views').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) setView(b.dataset.v); });
 $('bSave').onclick = savePreset; $('bPad').onclick = printPad; $('bSet').onclick = openSettings; $('bHelp').onclick = () => $('dHelp').showModal();
 $('p_urg').addEventListener('change', () => { syncUrg(); saveDraft(); });
 
@@ -831,7 +946,7 @@ $('p_sexe').addEventListener('input', e => {
   const v = e.target.value.toUpperCase().replace('H', 'M');
   e.target.value = /^[MF]$/.test(v) ? v : '';
 });
-document.querySelector('aside.order').addEventListener('input', () => { saveDraft(); renderFmt(); syncChips(); });
+document.querySelector('aside.order').addEventListener('input', () => { saveDraft(); renderFmt(); syncChips(); renderSteps(); });
 /* RC chips: click adds the phrase (", " separated), click again removes it */
 const rcParts = () => val('p_rc').split(/\s*[,;]\s*/).filter(Boolean);
 function syncChips() { const ps = rcParts().map(norm); document.querySelectorAll('#rcChips [data-c]').forEach(b => b.classList.toggle('on', ps.some(x => x.startsWith(norm(b.dataset.c))))); }
@@ -874,6 +989,7 @@ document.addEventListener('keydown', e => {
     case 'c': e.preventDefault(); copyText(); break;
     case 'x': e.preventDefault(); newRequest(); break;
     case 'b': e.preventDefault(); savePreset(); break;
+    case 'm': e.preventDefault(); cycleView(); break;
     case ',': e.preventDefault(); openSettings(); break;
     case '?': case 'h': e.preventDefault(); $('dHelp').showModal(); break;
   }
@@ -890,7 +1006,7 @@ $('dPre').addEventListener('close', () => { if ($('dPre').returnValue === 'ok') 
 $('p_date').value = today();
 const restored = loadDraft();
 if (!$('p_date').value) $('p_date').value = today();
-setPage(paper()); syncChips(); syncUrg(); renderPresets(); refresh(); renderNotice(); renderBar();
+setView(VIEW, true); setPage(paper()); syncChips(); syncUrg(); renderPresets(); refresh(); renderNotice(); renderBar();
 if (restored) { toast('Demande en cours restaurée · X pour recommencer'); focusSearch(); }
 else $('p_nom').focus();
 })();
