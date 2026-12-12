@@ -34,13 +34,18 @@ Then go to http://localhost:8000. Any static host (GitHub Pages, a USB stick) wo
 
 ## Usage
 
+Three views, switched with the buttons at the top or `M`:
+- **Simple**: only the exams, to tick. No bilans types, no patient fields: name, age, CIN, clinical notes and URGENT are written by hand on the printed bon.
+- **Assisté** (default): the bilans types as cards, in 3 steps (patient → bilan type → print). The RecoMédicales bilans ask for the context (HTA, treatment…) before adding.
+- **Complet**: the whole catalogue (529 exams) with categories.
+
 A typical prenatal visit, without touching the mouse:
 
 1. On the home page press `1` (Centre de santé). The cursor is already in **Nom**.
 2. Type the name, `Enter`, the age, `Enter`, `F`, `Enter`, the CIN, `Enter`, the clinical notes, `Enter`. You land in the search box.
 3. Press `Alt+1` to add the **Bilan prénatal** (12 exams).
 4. Type `tsh` + `Enter` to add one more. Type `echo obstetricale` + `Enter`: it isn't a lab test, so it goes to "Autres examens".
-5. `Ctrl+Enter` prints on A5: 2 pages, the patient's bon and an empty bon to fill in by hand for the next one (switch this off in `,` settings). `X` starts the next patient.
+5. `Ctrl+Enter` shows a **preview** of the real pages; `Enter` prints (`F` switches A5/A4, `Échap` goes back). By default you get 2 pages: the patient's bon and an empty bon for the next one. In `,` settings, page 2 can also be a blank sheet or nothing, and the preview can be turned off. To get a PDF, pick « Enregistrer au format PDF » as the printer. `X` starts the next patient.
 
 Printing tip: put A5 paper in the printer (or a tray set to A5). The page size is set by the tool, so Chrome/Edge pick A5 in the print dialog on their own. `F` switches the default to A4, and `Ctrl+Shift+Enter` prints once in the other format.
 
