@@ -1,1 +1,57 @@
 # bon-examen
+
+> Tick lab tests (or type "nfs", "crp", "ecbu"), hit Ctrl+Enter, and print a clean A4 *bon d'examens paracliniques* for a Moroccan centre de santé or CHU.
+
+**Quick start:** 1. Download or clone the repo · 2. Open `index.html` in your browser · 3. Press `1`, type an exam, press `Ctrl+Enter` to print.
+
+![Searching "glyc" in centre de santé mode, with the prenatal bilan already added](./docs/preview.png)
+
+## What it is
+
+A lab request form you fill in with your keyboard. Search the 529 exams of the ERP Esculape catalogue, add a whole "bilan type" in one keystroke, and print a black-and-white A4 sheet with the official ministry or regional header.
+
+It's built for doctors in *centres de santé* first: common primary-care exams are listed on top, and there are ready-made bilans for prenatal care, HTA follow-up and tuberculosis. A CHU/hospital mode adds file number, bed and sampling time.
+
+The unusual part: **no install, no server, no internet.** You open the HTML file and it works, even offline on an old clinic PC. Nothing leaves the computer.
+
+## Install & run
+
+```bash
+git clone https://github.com/achma-learning/bon-examen.git
+```
+
+Then open `bon-examen/index.html` in Chrome, Edge or Firefox (double-click is fine).
+
+Optional, to serve it on your local network:
+
+```bash
+cd bon-examen && python3 -m http.server 8000
+```
+
+Then go to http://localhost:8000. Any static host (GitHub Pages, a USB stick) works the same way.
+
+## Usage
+
+A typical prenatal visit, without touching the mouse:
+
+1. On the home page press `1` (Centre de santé). The cursor is already in **Nom**.
+2. Type the name, `Enter`, the age, `Enter`, `F`, `Enter`, the CIN, `Enter`, the clinical notes, `Enter`. You land in the search box.
+3. Press `Alt+1` to add the **Bilan prénatal** (12 exams).
+4. Type `tsh` + `Enter` to add one more. Type `echo obstetricale` + `Enter`: it isn't a lab test, so it goes to "Autres examens".
+5. `Ctrl+Enter` prints. `X` starts the next patient.
+
+Handy keys: `/` search · `↑↓` move · `Shift+Enter` add and keep searching · `Backspace` (empty search) removes the last exam · `Ctrl+Z` undo · `U` urgent · `,` header settings · `?` every shortcut.
+
+The first time, press `,` to fill in your region, delegation, centre and prescriber name. It's saved on that computer, along with your own bilans (`B` saves the current selection). If the page is closed by accident, the request in progress comes back.
+
+## Why I built this
+
+Writing lab requests by hand, patient after patient, is slow and the result is hard to read at the lab. I wanted something faster than a pen that still prints the official-looking sheet the lab expects, and that runs on any clinic computer without asking IT for anything.
+
+## License
+
+MIT — see [`LICENSE`](./LICENSE). The bundled Inter font is under the SIL Open Font License ([`assets/fonts/LICENSE-Inter.txt`](./assets/fonts/LICENSE-Inter.txt)).
+
+## See also
+
+- [`CONTEXT.md`](./CONTEXT.md) — for AI assistants joining the project
