@@ -21,6 +21,7 @@ _Last synced: 2026-12-12 @ f9d597c_
 
 ## 3b. Medical References
 - **[recomedicales.fr](https://recomedicales.fr/)**: reference site the user picked for medical recommendations. Use it as the first place to check when adding or changing a bilan type (`PRESETS`, `CS_PRESETS`) or the clinical phrases (`RC_CHIPS`). _Content not yet verified by an AI_: the site refused automated fetching (HTTP 403) on 2026-12-12, so read it in a browser or ask the user for the relevant page.
+- **[CISP-2 on RecoMédicales](https://recomedicales.fr/cabinet/cisp-2/)**: Classification internationale des soins primaires (French ICPC-2), the coding system built for general practice / primary care. It's a better fit than CIM-11 for a centre de santé: reasons for visit, symptoms and diagnoses in ~700 codes. The user has a CSV export: columns `Code`, `Libellé`, `Synonyme`, 2,590 rows, 686 codes in chapters A B D F H K L N P R S T U W X Y Z (e.g. `A03` Fièvre, synonym "Pyrexie"). One row per synonym, so the same code repeats. **Not in the repo:** CISP-2 is © WONCA, the export states no licence, and this repo is public. Get the user's OK (and check the licence) before committing it or bundling it into the app. Likely use: a CISP-2 picker that fills "Renseignements cliniques".
 - `docs/cim11/`: WHO CIM-11 / ICD-11 PDFs (see §4).
 
 ## 4. Code Map (The Important Files Only)
