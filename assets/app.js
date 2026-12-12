@@ -1,0 +1,634 @@
+/* Bon d'examens paracliniques — application partagée.
+ * Mode lu sur <body data-mode="cs|chu">. Données : CAT, PRESETS (catalogue.js), LOGO (logos.js), REGIONS (regions.js, CS seulement).
+ * Tout fonctionne hors ligne, sans serveur : ouvrir le fichier .html suffit. */
+(() => {
+'use strict';
+
+const MODE = document.body.dataset.mode === 'chu' ? 'chu' : 'cs';
+const CS = MODE === 'cs';
+const RG = typeof REGIONS !== 'undefined' ? REGIONS : [];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const words = s => s.split(/[^a-z0-9]+/).filter(Boolean);
+
+/* ---------- storage (best effort: survives private mode / blocked storage) ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('demexam.' + MODE + '.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('demexam.' + MODE + '.' + k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem('demexam.' + MODE + '.' + k); } catch (e) {} },
+};
+
+/* ---------- aliases: what clinicians actually type ---------- */
+const ALIAS = {
+  'Numération formule sanguine': 'nfs hemogramme',
+  'Taux de prothrombine/INR': 'tp inr',
+  'Temps de céphaline avec activateur': 'tca',
+  'Vitesse de sédimentation': 'vs',
+  'CRProtéine': 'crp',
+  'CRProtéine us': 'crp',
+  'Glycémie à jeûn': 'gaj glycemie',
+  'Glycémie pp': 'gpp postprandiale',
+  'HbA1c': 'hba1c hemoglobine glyquee',
+  'Clairance de créatinine/MDRD': 'dfg',
+  'Créatinine': 'creatininemie',
+  'Urée': 'azotemie',
+  'Acide urique': 'uricemie',
+  'TRANSAMINASES O (TGO=ASAT)': 'asat sgot',
+  'TRANSAMINASES P (TGP=ALAT)': 'alat sgpt',
+  'PAL': 'phosphatases alcalines',
+  'GGT': 'gamma gt',
+  'Bilirubine totale': 'bili',
+  'Bilirubine conjuguée': 'bili',
+  'Cholestérol LDLc': 'ldl',
+  'Cholestérol HDL': 'hdl',
+  'Triglycérides': 'tg',
+  'Sodium': 'na natremie',
+  'Potassium': 'k kaliemie',
+  'Chlorures': 'cl chloremie',
+  'Calcium': 'ca calcemie',
+  'Phosphore': 'phosphoremie',
+  'Magnésium': 'mg magnesemie',
+  'TSH us': 'tsh',
+  'T4 libre': 'ft4 t4l',
+  'T3 libre': 'ft3 t3l',
+  'Ferritine': 'ferritinemie',
+  'Fer sérique': 'sideremie',
+  '25 OH-Vitamine D': 'vitd',
+  'Parathormone intacte': 'pth',
+  'Procalcitonine': 'pct',
+  'Troponine T Hypersensible': 'tropo troponine',
+  'Pro BNP': 'ntprobnp',
+  'B HCG quantitatif': 'bhcg hcg',
+  'Test de Grossesse Urinaire': 'tdg bhcg grossesse',
+  'Examen Cytobactériologique des Urines': 'ecbu',
+  'Examen cyto-bactériologique de LCR': 'pl ponction lombaire',
+  'Ag HBs': 'hbs vhb',
+  'Ac anti HCV': 'hcv vhc',
+  'Serologie VIH (1/2)': 'vih hiv',
+  'Anti Streptolysine O (ASLO)': 'aslo',
+  'GROUPAGE ABO RH1': 'groupage groupe sanguin gs abo rhesus',
+  'Frottis sanguin + Goutte épaisse + TDR': 'paludisme palu ge tdr',
+  'Examen des selles KOP 1': 'kop eps parasitologie',
+  'Examen des selles KOP*3': 'kop eps',
+  'Recherche de BK sur crachats 3 jours de suite': 'bk tuberculose',
+  'Genexpert sur crachats': 'genexpert xpert tuberculose',
+  'Electrophorèse des Protéines sériques': 'epp',
+  'D-Dimères': 'ddimeres dimeres',
+  'Anticorps anti Nucléaires AAN (IF)': 'aan ana',
+  'Facteurs Rhumatoïdes (ELISA)': 'fr',
+  'Anticorps anti peptides citrullinés cyclisés CCP': 'acpa ccp',
+  'MicroAlbuminurie/Créatininurie (ACR)': 'acr microalbuminurie',
+  'Protéinurie/Créatininurie Urinaire': 'rpc proteinurie',
+  'TOXOPLASMOSE (IgG)': 'toxo',
+  'TOXOPLASMOSE (IgM)': 'toxo',
+  'Ac anti virus de la Rubéole IgG': 'rubeole',
+  'Ac anti virus de la Rubéole IgM': 'rubeole',
+  'TPHA qualitatif': 'tpha syphilis',
+  'VDRL qualitatif': 'vdrl syphilis',
+  'Spermocytogramme': 'spermogramme',
+};
+
+/* ---------- data model ---------- */
+const ITEMS = [];   // {id, c, g, label, ci, gi, ...search keys}
+CAT.forEach((c, ci) => c.g.forEach((g, gi) => g.i.forEach((label, ii) => ITEMS.push({ id: `${ci}.${gi}.${ii}`, c: c.c, g: g.n, label, ci, gi }))));
+const BYID = Object.fromEntries(ITEMS.map(x => [x.id, x]));
+ITEMS.forEach(x => {
+  x.ln = norm(x.label);
+  x.aw = words(norm(ALIAS[x.label] || ''));
+  x.lw = words(x.ln);
+  x.gk = norm(x.g); x.gw = words(x.gk);
+  x.ck = norm(x.c);
+});
+const findItem = (g, l) => ITEMS.find(x => x.g === g && x.label === l);
+const resolve = pairs => pairs.map(([g, l]) => findItem(g, l)).filter(Boolean).map(x => x.id);
+
+/* Centre de santé: common primary-care exams shown first, plus CS-specific bilans */
+const COMMON = CS ? resolve([
+  ['BILAN HEMATOLOGIE', 'Numération formule sanguine'], ['Protéines Plasmatiques', 'CRProtéine'], ['BILAN HEMATOLOGIE', 'Vitesse de sédimentation'],
+  ['Glycémies', 'Glycémie à jeûn'], ['Glycémies', 'Glycémie pp'], ['Glycémies', 'HbA1c'],
+  ['Urée', 'Urée'], ['Créatinine', 'Créatinine'], ['Bilan Rénal', 'Acide urique'], ['Ionogramme', 'Sodium'], ['Ionogramme', 'Potassium'],
+  ['Bilan Hépatique', 'TRANSAMINASES O (TGO=ASAT)'], ['Bilan Hépatique', 'TRANSAMINASES P (TGP=ALAT)'],
+  ['Bilan Lipidique', 'Cholestérol total'], ['Bilan Lipidique', 'Triglycérides'], ['Bilan Lipidique', 'Cholestérol HDL'], ['Bilan Lipidique', 'Cholestérol LDLc'],
+  ['Thyroïde', 'TSH us'], ['Anémie', 'Ferritine'], ['Protéines Urinaires', 'MicroAlbuminurie/Créatininurie (ACR)'],
+  ['BACTÉRIOLOGIE', 'Examen Cytobactériologique des Urines'], ['Test de grossesse urinaire qualitatif', 'Test de Grossesse Urinaire'], ['Marqueurs Tumoraux 1', 'B HCG quantitatif'],
+  ['TRANSFUSION', 'GROUPAGE ABO RH1'], ["Sérologie de l'Hépatite B", 'Ag HBs'], ["Sérologie de l'Hépatite C", 'Ac anti HCV'], ['Sérologie du VIH 1+2', 'Serologie VIH (1/2)'],
+  ['Sérologie Syphilitique (sang)', 'TPHA qualitatif'], ['Sérologie Syphilitique (sang)', 'VDRL qualitatif'],
+  ['Sérologie Toxoplasmose', 'TOXOPLASMOSE (IgG)'], ['Sérologie de la Rubéole', 'Ac anti virus de la Rubéole IgG'],
+  ['Anti Streptolysine O (ASLO) qualitatif', 'Anti Streptolysine O (ASLO)'], ['Examen des selles', 'Examen des selles KOP 1'],
+  ['BACTÉRIOLOGIE', 'Recherche de BK sur crachats 3 jours de suite'], ['BACTÉRIOLOGIE', 'Genexpert sur crachats'],
+  ['Recherche Paludisme', 'Frottis sanguin + Goutte épaisse + TDR'],
+]) : [];
+const RAI = "TESTE DE COMBS INDIRECT / RECHERCHE D'ANTICORPS ANTI-ERYTHROCYTAIRES (DEPISTAGE) RAE/RAI";
+const CS_PRESETS = [
+  { name: 'Bilan prénatal (1ʳᵉ consultation)', items: [
+    ['TRANSFUSION', 'GROUPAGE ABO RH1'], ['RAE', RAI], ['BILAN HEMATOLOGIE', 'Numération formule sanguine'], ['Glycémies', 'Glycémie à jeûn'],
+    ['Sérologie Toxoplasmose', 'TOXOPLASMOSE (IgG)'], ['Sérologie Toxoplasmose', 'TOXOPLASMOSE (IgM)'], ['Sérologie de la Rubéole', 'Ac anti virus de la Rubéole IgG'],
+    ['Sérologie Syphilitique (sang)', 'TPHA qualitatif'], ['Sérologie Syphilitique (sang)', 'VDRL qualitatif'], ["Sérologie de l'Hépatite B", 'Ag HBs'],
+    ['Sérologie du VIH 1+2', 'Serologie VIH (1/2)'], ['BACTÉRIOLOGIE', 'Examen Cytobactériologique des Urines']] },
+  { name: 'Suivi HTA', items: [
+    ['Créatinine', 'Créatinine'], ['Bilan Rénal', 'Clairance de créatinine/MDRD'], ['Ionogramme', 'Sodium'], ['Ionogramme', 'Potassium'], ['Glycémies', 'Glycémie à jeûn'],
+    ['Bilan Lipidique', 'Cholestérol total'], ['Bilan Lipidique', 'Triglycérides'], ['Bilan Lipidique', 'Cholestérol HDL'], ['Bilan Lipidique', 'Cholestérol LDLc'],
+    ['Bilan Rénal', 'Acide urique'], ['Protéines Urinaires', 'Protéinurie/Créatininurie Urinaire']] },
+  { name: 'Recherche de tuberculose', items: [['BACTÉRIOLOGIE', 'Recherche de BK sur crachats 3 jours de suite'], ['BACTÉRIOLOGIE', 'Genexpert sur crachats']] },
+];
+const order = CS ? ['Suivi du diabète', 'Bilan lipidique', 'Bilan thyroïdien', 'Bilan d\'anémie', 'Bilan inflammatoire / infectieux', 'Sérologies virales (VHB, VHC, VIH, syphilis)', 'Bilan rénal', 'Bilan hépatique complet'] : [];
+const BASE = [...PRESETS].sort((a, b) => {
+  const ia = order.indexOf(a.name), ib = order.indexOf(b.name);
+  return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+});
+const ALLP = (CS ? [...CS_PRESETS.slice(0, 1), CS_PRESETS[1], ...BASE.slice(0, 1), ...CS_PRESETS.slice(2), ...BASE.slice(1)] : BASE)
+  .map(p => ({ name: p.name, ids: resolve(p.items) }));
+/* popularity prior: exams that appear in bilans / the common list win ties (glyc → Glycémie à jeûn, not Glycosurie) */
+const POP = {};
+ALLP.forEach(p => p.ids.forEach(i => { POP[i] = (POP[i] || 0) + 3; }));
+COMMON.forEach(i => { POP[i] = (POP[i] || 0) + 8; });
+const myPresets = () => store.get('presets', []).map(p => ({ name: p.name, ids: (p.ids || []).filter(i => BYID[i]), mine: true }));
+const allPresets = () => [...ALLP, ...myPresets()];
+
+/* ---------- state ---------- */
+const sel = new Set();          // insertion order = order of addition
+const undo = [];
+let usage = store.get('usage', {});
+let rows = [];                  // current navigable rows in the list
+let cur = -1;                   // cursor index in rows
+
+const snapshot = () => { undo.push([...sel]); if (undo.length > 60) undo.shift(); };
+function setSel(ids, msg) { snapshot(); ids.forEach(i => sel.add(i)); refresh(); if (msg) toast(msg); }
+function toggle(id) {
+  snapshot();
+  if (sel.has(id)) { sel.delete(id); toast('Retiré : ' + BYID[id].label); }
+  else { sel.add(id); usage[id] = (usage[id] || 0) + 1; store.set('usage', usage); toast('Ajouté : ' + BYID[id].label); }
+  refresh();
+}
+function undoLast() {
+  if (!undo.length) { toast('Rien à annuler'); return; }
+  const prev = undo.pop(); sel.clear(); prev.forEach(i => sel.add(i)); refresh(); toast('Annulé');
+}
+
+/* ---------- markup ---------- */
+const FIELDS = CS ? ['p_nom', 'p_age', 'p_sexe', 'p_cin', 'p_rc'] : ['p_nom', 'p_age', 'p_sexe', 'p_ip', 'p_lit', 'p_heure', 'p_rc'];
+const other = CS ? { href: 'chu.html', name: 'CHU / hôpital' } : { href: 'centre-de-sante.html', name: 'Centre de santé' };
+document.querySelector('.app').innerHTML = `
+<header class="top">
+  <div class="brand"><b>Bon d'examens paracliniques</b><span>${CS ? 'Centre de santé' : 'CHU / hôpital'} · <a href="${other.href}" title="Changer de mode">${other.name}</a> · <a href="index.html">Accueil</a></span></div>
+  <div class="search">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Rechercher un examen ou un bilan… (nfs, crp, tsh, ecbu, prénatal)" autocomplete="off" spellcheck="false" aria-label="Rechercher un examen">
+    <span class="hint"><kbd>/</kbd> <kbd>Ctrl K</kbd></span>
+  </div>
+  <div class="tools">
+    <button class="btn quiet" id="bSet" title="En-tête et prescripteur ( , )">⚙ <span class="lbl">En-tête</span></button>
+    <button class="btn quiet" id="bHelp" title="Raccourcis clavier ( ? )">⌨ <span class="lbl">Raccourcis</span></button>
+  </div>
+</header>
+<div class="main">
+  <nav class="side" aria-label="Bilans et catégories">
+    <h3>Bilans types</h3>
+    <div id="presets"></div>
+    <button class="btn quiet save" id="bSave" title="Enregistrer la sélection comme bilan (B)">＋ Enregistrer la sélection <kbd>B</kbd></button>
+    <h3>Catégories</h3>
+    <div id="catnav"></div>
+  </nav>
+  <section class="cat" id="cat" aria-live="polite"></section>
+  <aside class="order">
+    <h3>Patient</h3>
+    <div class="grid g3">
+      <div class="f"><label for="p_nom">Nom et prénom <kbd>N</kbd></label><input type="text" id="p_nom" autocomplete="off"></div>
+      <div class="f"><label for="p_age">Âge</label><input type="text" id="p_age" autocomplete="off"></div>
+      <div class="f"><label for="p_sexe">Sexe</label><input type="text" id="p_sexe" maxlength="1" placeholder="M/F" autocomplete="off" style="text-transform:uppercase;text-align:center"></div>
+    </div>
+    ${CS ? `<div class="grid">
+      <div class="f"><label for="p_cin">N° CIN</label><input type="text" id="p_cin" autocomplete="off" style="text-transform:uppercase"></div>
+      <div class="f"><label for="p_date">Date <kbd>D</kbd></label><input type="date" id="p_date"></div>
+    </div>` : `<div class="grid">
+      <div class="f"><label for="p_ip">N° dossier / IP</label><input type="text" id="p_ip" autocomplete="off"></div>
+      <div class="f"><label for="p_lit">Lit / chambre</label><input type="text" id="p_lit" autocomplete="off"></div>
+    </div><div class="grid">
+      <div class="f"><label for="p_date">Date <kbd>D</kbd></label><input type="date" id="p_date"></div>
+      <div class="f"><label for="p_heure">Heure de prélèvement</label><input type="text" id="p_heure" placeholder="hh:mm" autocomplete="off"></div>
+    </div>`}
+    <div class="f"><label for="p_rc">Renseignements cliniques / diagnostic évoqué <kbd>R</kbd></label><textarea id="p_rc" rows="2"></textarea></div>
+    <label class="urg" id="urgL"><input type="checkbox" id="p_urg"> URGENT <kbd>U</kbd></label>
+    <div id="cfgNotice"></div>
+    <h3>Examens demandés <span class="count z" id="cnt">0</span></h3>
+    <div class="sel" id="sel"></div>
+    <div class="f" style="margin-top:10px"><label for="p_autres">Autres examens (imagerie, ECG, anapath…) <kbd>A</kbd></label><textarea id="p_autres" rows="2" placeholder="Ex. Radiographie thoracique de face, échographie abdominale…"></textarea></div>
+    <div class="actions">
+      <button class="btn pri" id="bPrint" title="Imprimer (Ctrl+Entrée ou Ctrl+P)">Imprimer <span class="k">Ctrl ↵</span></button>
+      <button class="btn" id="bCopy" title="Copier le texte (C)">Copier</button>
+      <button class="btn" id="bNew" title="Nouvelle demande (X)">Nouveau</button>
+    </div>
+  </aside>
+</div>
+<footer class="bar" id="bar"></footer>`;
+
+document.body.insertAdjacentHTML('beforeend', `
+<dialog id="dSet"><form method="dialog">
+  <div class="dh"><b>En-tête et prescripteur</b><button class="btn quiet" value="x" aria-label="Fermer">✕</button></div>
+  <div class="db">
+    ${CS ? `<div class="f"><label for="s_region">Région</label><select id="s_region">${RG.map((r, i) => `<option value="${i}">${esc(r.name)}</option>`).join('')}</select></div>
+    <div class="f"><label for="s_deleg">Délégation (préfecture / province)</label><input type="text" id="s_deleg" placeholder="Délégation de la Santé de …"></div>` : ''}
+    <div class="f"><label for="s_etab">${CS ? 'Centre de santé' : 'Établissement'}</label><input type="text" id="s_etab" placeholder="${CS ? 'Centre de santé …' : 'CHU Mohammed VI – Marrakech'}"></div>
+    ${CS ? '' : '<div class="f"><label for="s_svc">Service</label><input type="text" id="s_svc" placeholder="Service de …"></div>'}
+    <div class="grid">
+      <div class="f"><label for="s_lieu">Fait à (lieu)</label><input type="text" id="s_lieu" placeholder="vide = pointillés"></div>
+      <div class="f"><label for="s_med">Médecin prescripteur</label><input type="text" id="s_med" placeholder="Dr …"></div>
+    </div>
+    <div class="f"><label for="s_logo">Logo de la feuille imprimée</label><select id="s_logo">
+      ${CS ? '<option value="regional">Bandeau Direction Régionale (N&amp;B)</option>' : ''}
+      <option value="embleme">Emblème MSPS, discret (N&amp;B)</option>
+      <option value="bandeau">Bandeau trilingue MSPS (N&amp;B)</option>
+      <option value="none">Aucun logo (texte seul)</option></select></div>
+  </div>
+  <div class="df">Mémorisé sur ce poste. <button class="btn pri" value="ok">OK <span class="k">↵</span></button></div>
+</form></dialog>
+<dialog id="dHelp"><form method="dialog">
+  <div class="dh"><b>Raccourcis clavier</b><button class="btn quiet" value="x" aria-label="Fermer">✕</button></div>
+  <div class="db"><div class="keys">
+    <h4>Partout</h4>
+    <span><kbd>/</kbd> ou <kbd>Ctrl K</kbd></span><span>Rechercher un examen ou un bilan</span>
+    <span><kbd>Ctrl ↵</kbd> ou <kbd>Ctrl P</kbd></span><span>Imprimer le bon (A4)</span>
+    <span><kbd>Alt 1</kbd>…<kbd>Alt 9</kbd></span><span>Ajouter le bilan type n°1…9</span>
+    <span><kbd>Ctrl Z</kbd></span><span>Annuler le dernier ajout / retrait</span>
+    <span><kbd>Échap</kbd></span><span>Effacer la recherche, puis quitter le champ</span>
+    <h4>Dans la recherche</h4>
+    <span><kbd>↑</kbd> <kbd>↓</kbd></span><span>Se déplacer dans les résultats</span>
+    <span><kbd>↵</kbd></span><span>Cocher / décocher et vider la recherche</span>
+    <span><kbd>⇧ ↵</kbd></span><span>Cocher et garder la recherche (ajouts multiples)</span>
+    <span><kbd>⌫</kbd> (recherche vide)</span><span>Retirer le dernier examen ajouté</span>
+    <span>Aucun résultat + <kbd>↵</kbd></span><span>Ajouter le texte dans « Autres examens »</span>
+    <h4>Dans la fiche patient</h4>
+    <span><kbd>↵</kbd></span><span>Champ suivant (Nom → Âge → Sexe → … → recherche)</span>
+    <span><kbd>M</kbd> / <kbd>F</kbd></span><span>Sexe (H est converti en M)</span>
+    <h4>Hors d'un champ</h4>
+    <span><kbd>N</kbd> <kbd>R</kbd> <kbd>A</kbd> <kbd>D</kbd></span><span>Aller à Nom · Renseignements · Autres examens · Date</span>
+    <span><kbd>1</kbd>…<kbd>9</kbd></span><span>Ajouter le bilan type n°1…9</span>
+    <span><kbd>U</kbd></span><span>Basculer URGENT</span>
+    <span><kbd>P</kbd> · <kbd>C</kbd> · <kbd>X</kbd></span><span>Imprimer · Copier le texte · Nouvelle demande</span>
+    <span><kbd>B</kbd></span><span>Enregistrer la sélection comme bilan personnel</span>
+    <span><kbd>,</kbd> · <kbd>?</kbd></span><span>En-tête et prescripteur · Cette aide</span>
+  </div></div>
+  <div class="df"><button class="btn pri" value="ok">Fermer <span class="k">Échap</span></button></div>
+</form></dialog>
+<div id="sheet"></div>
+<div class="toast" id="toast" role="status"></div>`);
+
+/* ---------- search ---------- */
+function score(x, terms) {
+  let s = 0;
+  for (const t of terms) {
+    if (x.aw.includes(t)) s += 100;
+    else if (x.ln.startsWith(t)) s += 60;
+    else if (x.lw.some(w => w.startsWith(t)) || x.aw.some(w => w.startsWith(t))) s += 40;
+    else if (x.ln.includes(t)) s += 20;
+    else if (x.gw.some(w => w.startsWith(t))) s += 12;
+    else if (x.gk.includes(t) || x.ck.includes(t)) s += 5;
+    else return 0;
+  }
+  return s + Math.min(POP[x.id] || 0, 15) + Math.min(usage[x.id] || 0, 25) * 0.8 - x.label.length / 200;
+}
+function hl(s, terms) {
+  if (!terms.length) return esc(s);
+  const n = norm(s);
+  if (n.length !== s.length) return esc(s);
+  const m = new Array(s.length).fill(false);
+  terms.forEach(t => { let i = n.indexOf(t); while (i > -1) { for (let j = i; j < i + t.length; j++) m[j] = true; i = n.indexOf(t, i + 1); } });
+  let r = '', open = false;
+  for (let i = 0; i < s.length; i++) {
+    if (m[i] && !open) { r += '<mark>'; open = true; }
+    if (!m[i] && open) { r += '</mark>'; open = false; }
+    r += esc(s[i]);
+  }
+  return open ? r + '</mark>' : r;
+}
+const qv = () => $('q').value.trim();
+const cb = on => `<span class="cb"></span>`;
+
+function render(keepCursor) {
+  const q = qv(), terms = words(norm(q)), box = $('cat');
+  rows = [];
+  let html = '';
+  if (!terms.length) {
+    /* browse view */
+    const item = id => { const x = BYID[id], r = rows.push({ t: 'item', id }) - 1;
+      return `<div class="it ${sel.has(id) ? 'on' : ''}" data-r="${r}">${cb()}<span>${esc(x.label)}</span></div>`; };
+    if (COMMON.length) html += `<div class="cblock common" id="c-common"><h2>Examens courants</h2><div class="groups"><div class="grp">${COMMON.map(item).join('')}</div></div></div>`;
+    CAT.forEach((c, ci) => {
+      html += `<div class="cblock" id="c${ci}"><h2>${esc(c.c)}</h2><div class="groups">` + c.g.map((g, gi) => {
+        const ids = g.i.map((_, ii) => `${ci}.${gi}.${ii}`), n = ids.filter(i => sel.has(i)).length;
+        return `<div class="grp"><div class="gh" data-g="${ci}.${gi}" title="Tout cocher / décocher"><span class="cb ${n === ids.length ? 'all' : n ? 'part' : ''}"></span>${esc(g.n)}</div>${ids.map(item).join('')}</div>`;
+      }).join('') + '</div></div>';
+    });
+    if (!keepCursor) cur = -1;
+  } else {
+    /* ranked results */
+    const ps = allPresets().map(p => ({ p, n: norm(p.name) })).filter(o => terms.every(t => o.n.includes(t))).slice(0, 4);
+    const its = ITEMS.map(x => [x, score(x, terms)]).filter(a => a[1] > 0).sort((a, b) => b[1] - a[1]);
+    const LIM = 80;
+    ps.forEach(({ p }) => { const r = rows.push({ t: 'preset', p }) - 1;
+      html += `<div class="it" data-r="${r}"><span class="tag">Bilan</span><span class="lb">${hl(p.name, terms)} <span style="color:var(--faint);font-weight:400">· ${p.ids.length} examens</span></span><span class="ret">↵ ajouter</span></div>`; });
+    if (ps.length && its.length) html += '<div class="sep"></div>';
+    its.slice(0, LIM).forEach(([x]) => { const r = rows.push({ t: 'item', id: x.id }) - 1;
+      html += `<div class="it ${sel.has(x.id) ? 'on' : ''}" data-r="${r}">${cb()}<span class="lb">${hl(x.label, terms)}</span><span class="path">${esc(x.c)} › ${esc(x.g)}</span><span class="ret">${sel.has(x.id) ? '↵ retirer' : '↵ ajouter · ⇧↵ continuer'}</span></div>`; });
+    if (its.length > LIM) html += `<div class="more">… ${its.length - LIM} autres résultats, précisez la recherche.</div>`;
+    const r = rows.push({ t: 'free', text: q }) - 1;
+    html += `${rows.length > 1 ? '<div class="sep"></div>' : '<div class="empty">Aucun examen du catalogue ne correspond.</div>'}<div class="it free" data-r="${r}"><span class="tag">Autre</span><span class="lb">Ajouter « ${esc(q)} » aux autres examens</span><span class="ret">↵</span></div>`;
+    html = `<div class="res">${html}</div>`;
+    if (!keepCursor) cur = 0;
+  }
+  box.innerHTML = html;
+  if (cur >= rows.length) cur = rows.length - 1;
+  paintCursor(false);
+}
+function paintCursor(scroll = true) {
+  const box = $('cat');
+  box.querySelectorAll('.it.cur').forEach(e => e.classList.remove('cur'));
+  if (cur < 0) return;
+  const el = box.querySelector(`[data-r="${cur}"]`);
+  if (el) { el.classList.add('cur'); if (scroll) el.scrollIntoView({ block: 'nearest' }); }
+}
+function activate(i, keep) {
+  const row = rows[i]; if (!row) return;
+  if (row.t === 'item') toggleKeepView(row.id, keep);
+  else if (row.t === 'preset') { applyPresetObj(row.p); clearQuery(); }
+  else if (row.t === 'free') {
+    const a = $('p_autres'); a.value = (a.value.trim() ? a.value.replace(/\s+$/, '') + '\n' : '') + row.text;
+    saveDraft(); clearQuery(); toast('Ajouté aux autres examens : ' + row.text);
+  }
+}
+function toggleKeepView(id, keep) {
+  const q = qv();
+  toggle(id);
+  if (q && !keep) clearQuery();
+  else render(true);
+}
+function clearQuery() { $('q').value = ''; render(); }
+
+/* ---------- side panels ---------- */
+function renderPresets() {
+  const list = allPresets();
+  $('presets').innerHTML = list.map((p, i) => {
+    const title = esc(p.ids.map(id => BYID[id].label).join(', '));
+    return `<button class="pr" data-p="${i}" title="${title}">${i < 9 ? `<kbd>${i + 1}</kbd>` : '<span class="nk"></span>'}<span class="nm">${esc(p.name)}</span>${p.mine ? `<span class="del" data-del="${i - ALLP.length}" title="Supprimer ce bilan">✕</span>` : ''}</button>`;
+  }).join('');
+}
+function renderNav() {
+  const counts = {}; sel.forEach(id => { const c = BYID[id].ci; counts[c] = (counts[c] || 0) + 1; });
+  $('catnav').innerHTML = (COMMON.length ? `<a class="cn" data-c="common"><span>Examens courants</span><span class="n">${COMMON.length}</span></a>` : '') +
+    CAT.map((c, ci) => `<a class="cn" data-c="${ci}"><span>${esc(c.c.charAt(0) + c.c.slice(1).toLowerCase())}</span><span class="n ${counts[ci] ? 'on' : ''}">${counts[ci] || ITEMS.filter(x => x.ci === ci).length}</span></a>`).join('');
+}
+const groupSel = () => { const out = {}; ITEMS.filter(x => sel.has(x.id)).forEach(x => (out[x.c] ??= []).push(x)); return out; };
+function renderSel() {
+  $('cnt').textContent = sel.size; $('cnt').classList.toggle('z', !sel.size);
+  $('sel').innerHTML = sel.size
+    ? Object.entries(groupSel()).map(([c, its]) => `<div class="sg">${esc(c)}</div>` + its.map(x => `<div class="si"><span>${esc(x.label)}</span><button data-rm="${x.id}" title="Retirer" aria-label="Retirer ${esc(x.label)}">✕</button></div>`).join('')).join('')
+    : `<div class="ph">Tapez <kbd>/</kbd> puis le nom d'un examen, ou choisissez un bilan type (<kbd>Alt 1</kbd>…).</div>`;
+}
+function renderNotice() {
+  const need = !store.get('s_etab', '') && !store.get('s_med', '');
+  $('cfgNotice').innerHTML = need ? `<div class="notice">En-tête non configuré. <a id="cfgLink">Renseigner ${CS ? 'le centre de santé' : "l'établissement"} et le prescripteur</a> (<kbd>,</kbd>) — une seule fois sur ce poste.</div>` : '';
+  const l = $('cfgLink'); if (l) l.onclick = openSettings;
+}
+function renderBar() {
+  const inSearch = document.activeElement === $('q');
+  const S = (k, t) => `<span>${k} ${t}</span>`;
+  $('bar').innerHTML = (inSearch
+    ? S('<kbd>↑</kbd><kbd>↓</kbd>', 'naviguer') + S('<kbd>↵</kbd>', 'cocher') + S('<kbd>⇧↵</kbd>', 'cocher et continuer') + S('<kbd>⌫</kbd>', 'retirer le dernier') + S('<kbd>Échap</kbd>', 'effacer')
+    : S('<kbd>/</kbd>', 'rechercher') + S('<kbd>N</kbd>', 'patient') + S('<kbd>1</kbd>–<kbd>9</kbd>', 'bilans types') + S('<kbd>U</kbd>', 'urgent') + S('<kbd>Ctrl ↵</kbd>', 'imprimer') + S('<kbd>X</kbd>', 'nouveau'))
+    + `<span class="sp">${S('<kbd>?</kbd>', 'tous les raccourcis')}</span>`;
+}
+function refresh() { render(true); renderNav(); renderSel(); saveDraft(); }
+
+/* ---------- presets ---------- */
+function applyPresetObj(p) {
+  const add = p.ids.filter(i => !sel.has(i));
+  if (!add.length) { toast(`« ${p.name} » déjà coché`); return; }
+  setSel(add, `${p.name} : +${add.length} examen${add.length > 1 ? 's' : ''}`);
+}
+function applyPreset(i) { const p = allPresets()[i]; if (p) applyPresetObj(p); }
+function savePreset() {
+  if (!sel.size) { toast('Sélection vide : cochez d\'abord des examens'); return; }
+  let name = '';
+  try { name = prompt('Nom du bilan personnel :', '') || ''; } catch (e) {}
+  if (!name.trim()) return;
+  const m = store.get('presets', []); m.push({ name: name.trim(), ids: [...sel] }); store.set('presets', m);
+  renderPresets(); toast('Bilan « ' + name.trim() + ' » enregistré');
+}
+
+/* ---------- draft (restores the current request after an accidental reload) ---------- */
+const DRAFT_F = [...new Set([...FIELDS, 'p_date', 'p_autres'])];
+function saveDraft() {
+  store.set('draft', { sel: [...sel], urg: $('p_urg').checked, f: Object.fromEntries(DRAFT_F.map(id => [id, $(id).value])) });
+}
+function loadDraft() {
+  const d = store.get('draft', null); if (!d) return false;
+  (d.sel || []).forEach(i => BYID[i] && sel.add(i));
+  Object.entries(d.f || {}).forEach(([id, v]) => { if ($(id) && v) $(id).value = v; });
+  $('p_urg').checked = !!d.urg;
+  return sel.size > 0 || !!(d.f && d.f.p_nom);
+}
+const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+function isDirty() { return sel.size || FIELDS.some(id => $(id).value.trim()) || $('p_autres').value.trim(); }
+function newRequest(force) {
+  if (!force && isDirty()) { let ok = true; try { ok = confirm('Effacer la demande en cours et commencer une nouvelle ?'); } catch (e) {} if (!ok) return; }
+  snapshot(); sel.clear();
+  [...FIELDS, 'p_autres', 'q'].forEach(id => { $(id).value = ''; });
+  $('p_date').value = today(); $('p_urg').checked = false; syncUrg();
+  refresh(); renderSel(); store.del('draft'); $('p_nom').focus(); toast('Nouvelle demande');
+}
+const syncUrg = () => $('urgL').classList.toggle('on', $('p_urg').checked);
+
+/* ---------- settings ---------- */
+const SETS = ['s_region', 's_deleg', 's_etab', 's_svc', 's_lieu', 's_med', 's_logo'].filter(id => $(id));
+SETS.forEach(id => {
+  const v = store.get(id, null);
+  if (v !== null) $(id).value = v;
+  else if (id === 's_region') $(id).value = '6';             // Marrakech-Safi
+  if (id === 's_logo' && !$(id).value) $(id).value = CS ? 'regional' : 'embleme';
+  ['change', 'input'].forEach(ev => $(id).addEventListener(ev, () => { store.set(id, $(id).value); renderNotice(); }));
+});
+function openSettings() { $('dSet').showModal(); const f = $(CS ? 's_etab' : 's_etab'); f && f.focus(); }
+
+/* ---------- output ---------- */
+const val = id => $(id) ? $(id).value.trim() : '';
+const fdate = d => d ? d.split('-').reverse().join('/') : '';
+const faitDate = () => { const d = val('p_date'); return d ? '<b>' + fdate(d) + '</b>' : '....../....../..................'; };
+function buildSheet() {
+  const logo = $('s_logo').value, byC = groupSel();
+  let head;
+  if (CS) {
+    const r = RG[+$('s_region').value] || RG[0] || { name: '', img: '' };
+    const img = logo === 'regional' ? r.img : logo === 'bandeau' ? LOGO.bandeau : logo === 'embleme' ? LOGO.embleme : '';
+    const lines = [val('s_deleg'), val('s_etab')].filter(Boolean).map(esc).join('<br>');
+    head = (logo === 'embleme' || logo === 'none')
+      ? `<div class="sh-head"><div class="adm">${img ? `<img src="${img}" alt="">` : ''}<div><b>Royaume du Maroc</b><br>Ministère de la Santé et de la Protection Sociale<br>Direction Régionale ${esc(r.name)}<br>${lines}</div></div><div class="sh-meta">Date : ${faitDate()}</div></div>`
+      : `<div class="sh-banner"><img src="${img}" alt="" class="${logo === 'regional' ? 'reg' : ''}"><div class="svc">${lines}</div></div><div class="sh-meta" style="margin-top:4px">Date : ${faitDate()}</div>`;
+  } else if (logo === 'bandeau') {
+    head = `<div class="sh-banner"><img src="${LOGO.bandeau}" alt=""><div class="svc">${esc(val('s_etab'))}${val('s_svc') ? ' — ' + esc(val('s_svc')) : ''}</div></div>
+      <div class="sh-meta" style="margin-top:4px">Date : ${faitDate()}${val('p_heure') ? ' · Prélèvement : ' + esc(val('p_heure')) : ''}</div>`;
+  } else {
+    head = `<div class="sh-head"><div class="adm">${logo === 'embleme' ? `<img src="${LOGO.embleme}" alt="">` : ''}<div><b>Royaume du Maroc</b><br>Ministère de la Santé et de la Protection Sociale<br>${esc(val('s_etab'))}<br>${esc(val('s_svc'))}</div></div>
+      <div class="sh-meta">Date : ${faitDate()}<br>${val('p_heure') ? 'Heure de prélèvement : ' + esc(val('p_heure')) + '<br>' : ''}${val('p_ip') ? 'N° dossier : <b>' + esc(val('p_ip')) + '</b>' : ''}</div></div>`;
+  }
+  const list = Object.entries(byC).map(([c, its]) => {
+    const gs = {}; its.forEach(x => (gs[x.g] ??= []).push(x.label));
+    return `<div class="sh-cat"><h4>${esc(c)}</h4>` + Object.entries(gs).map(([g, ls]) =>
+      ls.length > 1 ? `<div class="g"><b>${esc(g)}</b></div><ul>${ls.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : `<ul><li>${esc(ls[0])}</li></ul>`).join('') + '</div>';
+  }).join('');
+  $('sheet').innerHTML = `${head}
+    <div class="sh-title">BON D'EXAMENS PARACLINIQUES${$('p_urg').checked ? '<span class="sh-urg">URGENT</span>' : ''}</div>
+    <div class="sh-pat"><span>Nom et prénom : <i>${esc(val('p_nom'))}</i></span><span>Âge : <i>${esc(val('p_age'))}</i></span><span>Sexe : <i>${esc(val('p_sexe'))}</i></span>
+      ${CS ? `<span>N° CIN : <i>${esc(val('p_cin').toUpperCase())}</i></span><span></span><span></span>` : `<span>N° dossier / IP : <i>${esc(val('p_ip'))}</i></span><span>Lit : <i>${esc(val('p_lit'))}</i></span><span></span>`}</div>
+    <div class="sh-rc"><b>Renseignements cliniques :</b> ${esc(val('p_rc'))}</div>
+    <div class="sh-list">${list}</div>
+    ${val('p_autres') ? `<div class="sh-other"><b>Autres examens :</b>\n${esc(val('p_autres'))}</div>` : ''}
+    <div class="sh-foot"><div class="fait">Fait à : ${val('s_lieu') ? '<b>' + esc(val('s_lieu')) + '</b>' : '..................................'}<br><br>le ${faitDate()}<br><br>Médecin prescripteur : ${val('s_med') ? '<b>' + esc(val('s_med')) + '</b>' : '..............................'}</div><div class="sig">Cachet et signature</div></div>`;
+}
+function doPrint() {
+  if (!sel.size && !val('p_autres')) { toast('Aucun examen sélectionné'); return; }
+  buildSheet(); window.print();
+}
+window.addEventListener('beforeprint', buildSheet);   // covers the browser's own menu too
+window.addEventListener('afterprint', () => toast('Imprimé · X = nouvelle demande'));
+
+function asText() {
+  const L = [];
+  L.push(`BON D'EXAMENS PARACLINIQUES${$('p_urg').checked ? ' — URGENT' : ''}`);
+  L.push(`Date : ${fdate(val('p_date'))}${val('p_heure') ? ' — prélèvement ' + val('p_heure') : ''}`);
+  if (val('p_nom')) L.push(`Patient : ${val('p_nom')}${val('p_age') ? ', ' + val('p_age') + (/^\d+$/.test(val('p_age')) ? ' ans' : '') : ''}${val('p_sexe') ? ', ' + val('p_sexe') : ''}`);
+  if (CS) { if (val('p_cin')) L.push(`CIN : ${val('p_cin').toUpperCase()}`); }
+  else if (val('p_ip')) L.push(`N° dossier : ${val('p_ip')}${val('p_lit') ? ' — lit ' + val('p_lit') : ''}`);
+  if (val('p_rc')) L.push(`RC : ${val('p_rc')}`);
+  L.push('');
+  Object.entries(groupSel()).forEach(([c, its]) => { L.push(c.toUpperCase() + ' :'); its.forEach(x => L.push('- ' + x.label)); L.push(''); });
+  if (val('p_autres')) L.push('AUTRES :\n' + val('p_autres'));
+  if (val('s_med')) L.push('\n' + val('s_med'));
+  return L.join('\n').trim();
+}
+async function copyText() {
+  const t = asText();
+  try { await navigator.clipboard.writeText(t); toast('Texte copié'); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('Texte copié'); } catch (_) { toast('Copie impossible'); }
+    ta.remove();
+  }
+}
+let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1700); }
+
+/* ---------- mouse ---------- */
+const cat = $('cat');
+cat.addEventListener('mousedown', e => { if (e.target.closest('.it,.gh') && document.activeElement === $('q')) e.preventDefault(); });  // keep search focus
+cat.addEventListener('click', e => {
+  const it = e.target.closest('.it');
+  if (it) { cur = +it.dataset.r; activate(cur, e.shiftKey); return; }
+  const gh = e.target.closest('.gh');
+  if (gh) {
+    const [ci, gi] = gh.dataset.g.split('.').map(Number);
+    const ids = CAT[ci].g[gi].i.map((_, ii) => `${ci}.${gi}.${ii}`), all = ids.every(i => sel.has(i));
+    snapshot(); ids.forEach(i => all ? sel.delete(i) : sel.add(i)); refresh();
+  }
+});
+$('sel').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { snapshot(); sel.delete(b.dataset.rm); refresh(); } });
+$('presets').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]');
+  if (d) {
+    e.stopPropagation(); const m = store.get('presets', []), k = +d.dataset.del;
+    let ok = true; try { ok = confirm('Supprimer le bilan « ' + m[k].name + ' » ?'); } catch (_) {}
+    if (ok) { m.splice(k, 1); store.set('presets', m); renderPresets(); }
+    return;
+  }
+  const b = e.target.closest('[data-p]'); if (b) applyPreset(+b.dataset.p);
+});
+$('catnav').addEventListener('click', e => {
+  const a = e.target.closest('[data-c]'); if (!a) return;
+  if (qv()) clearQuery();
+  const t = $(a.dataset.c === 'common' ? 'c-common' : 'c' + a.dataset.c); t && t.scrollIntoView({ block: 'start' });
+});
+$('bPrint').onclick = doPrint; $('bCopy').onclick = copyText; $('bNew').onclick = () => newRequest();
+$('bSave').onclick = savePreset; $('bSet').onclick = openSettings; $('bHelp').onclick = () => $('dHelp').showModal();
+$('p_urg').addEventListener('change', () => { syncUrg(); saveDraft(); });
+
+/* ---------- keyboard ---------- */
+const q = $('q');
+q.addEventListener('input', () => render());
+q.addEventListener('focus', renderBar); q.addEventListener('blur', renderBar);
+q.addEventListener('keydown', e => {
+  const k = e.key;
+  if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'PageDown' || k === 'PageUp') {
+    if (!rows.length) return;
+    e.preventDefault();
+    const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 }[k];
+    cur = cur < 0 ? (step > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, cur + step));
+    paintCursor();
+  } else if (k === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    if (cur >= 0) activate(cur, e.shiftKey);
+  } else if (k === 'Escape') {
+    e.preventDefault(); e.stopPropagation();
+    if (q.value) clearQuery(); else q.blur();
+  } else if (k === 'Backspace' && !q.value && sel.size) {
+    e.preventDefault();
+    const last = [...sel].pop(); snapshot(); sel.delete(last); refresh(); toast('Retiré : ' + BYID[last].label);
+  }
+});
+
+/* patient fields: Enter → next field, last → search */
+FIELDS.forEach((id, i) => {
+  const el = $(id);
+  el.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    e.preventDefault();
+    const nx = FIELDS[i + 1]; (nx ? $(nx) : q).focus();
+    if (!nx) q.select();
+  });
+});
+$('p_sexe').addEventListener('input', e => {
+  const v = e.target.value.toUpperCase().replace('H', 'M');
+  e.target.value = /^[MF]$/.test(v) ? v : '';
+});
+document.querySelector('aside.order').addEventListener('input', saveDraft);
+
+const isField = el => el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable ||
+  (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit'].includes(el.type)));
+const digit = e => { const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); return m ? +m[1] : 0; };  // layout-independent (AZERTY)
+function focusSearch() { q.focus(); q.select(); }
+
+document.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]')) return;          // dialogs handle their own keys (Esc closes)
+  const k = e.key, ae = document.activeElement, typing = isField(ae), mod = e.ctrlKey || e.metaKey;
+  if (mod && k === 'Enter') { e.preventDefault(); doPrint(); return; }
+  if (mod && !e.shiftKey && (k === 'p' || k === 'P')) { e.preventDefault(); doPrint(); return; }
+  if (mod && (k === 'k' || k === 'K')) { e.preventDefault(); focusSearch(); return; }
+  if (mod && !e.shiftKey && (k === 'z' || k === 'Z') && (!typing || (ae === q && !q.value))) { e.preventDefault(); undoLast(); return; }
+  if (e.altKey && !mod && digit(e)) { e.preventDefault(); applyPreset(digit(e) - 1); return; }
+  if (typing) { if (k === 'Escape') { ae.blur(); } return; }
+  if (mod || e.altKey) return;
+  if (digit(e) && !e.shiftKey) { e.preventDefault(); applyPreset(digit(e) - 1); return; }
+  const go = id => { e.preventDefault(); $(id).focus(); if ($(id).select) $(id).select(); };
+  switch (k.toLowerCase()) {
+    case '/': case 's': e.preventDefault(); focusSearch(); break;
+    case 'n': go('p_nom'); break;
+    case 'r': go('p_rc'); break;
+    case 'a': go('p_autres'); break;
+    case 'd': e.preventDefault(); $('p_date').focus(); break;
+    case 'u': e.preventDefault(); $('p_urg').checked = !$('p_urg').checked; syncUrg(); saveDraft(); toast($('p_urg').checked ? 'URGENT activé' : 'URGENT désactivé'); break;
+    case 'p': e.preventDefault(); doPrint(); break;
+    case 'c': e.preventDefault(); copyText(); break;
+    case 'x': e.preventDefault(); newRequest(); break;
+    case 'b': e.preventDefault(); savePreset(); break;
+    case ',': e.preventDefault(); openSettings(); break;
+    case '?': case 'h': e.preventDefault(); $('dHelp').showModal(); break;
+  }
+});
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => { renderNotice(); q.focus(); }));
+
+/* ---------- init ---------- */
+$('p_date').value = today();
+const restored = loadDraft();
+if (!$('p_date').value) $('p_date').value = today();
+syncUrg(); renderPresets(); refresh(); renderNotice(); renderBar();
+if (restored) { toast('Demande en cours restaurée · X pour recommencer'); focusSearch(); }
+else $('p_nom').focus();
+})();
