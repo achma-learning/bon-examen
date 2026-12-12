@@ -169,8 +169,22 @@ const RECO = [
       { when: "déclin cognitif, antécédent familial d'hémorragie cérébrale à l'âge moyen ou de démence précoce", show: 'IRM cérébrale', text: 'IRM cérébrale' },
     ],
     rc: 'HTA, bilan initial' },
+  { name: 'Dyslipidémie : bilan', replaces: 'Bilan lipidique',
+    src: 'https://recomedicales.fr/recommandations/hypercholesterolemie-familiale/',
+    note: "EAL sans jeûne (ESC 2021) ; 2 dosages espacés de 1 à 12 semaines. Jeûne privilégié si syndrome métabolique, diabète, hypertriglycéridémie. LDL > 2 g/L : évoquer une hypercholestérolémie familiale et adresser au spécialiste. LDL ≥ 1,9 g/L chez les 2 parents : doser le LDL chez les enfants (PNDS HFHo).",
+    items: [['Bilan Lipidique', 'Cholestérol total'], ['Bilan Lipidique', 'Triglycérides'], ['Bilan Lipidique', 'Cholestérol HDL'], ['Bilan Lipidique', 'Cholestérol LDLc']],
+    opt: [
+      { show: 'Glycémie à jeun', items: [['Glycémies', 'Glycémie à jeûn']] },
+      { when: 'recherche d\'hyperlipidémie secondaire', show: 'TSH, PAL, bilirubine, créatinine, RAC', on: true,
+        items: [['Thyroïde', 'TSH us'], ['Bilan Hépatique', 'PAL'], ['Bilan Hépatique', 'Bilirubine totale'], ['Créatinine', 'Créatinine'], ['Protéines Urinaires', 'MicroAlbuminurie/Créatininurie (ACR)']] },
+      { when: 'pré-thérapeutique', show: 'ALAT, CPK', on: true, items: [['Bilan Hépatique', 'TRANSAMINASES P (TGP=ALAT)'], ['Enzymes', 'CK']] },
+      { when: 'syndrome métabolique, diabète ou hypertriglycéridémie', show: 'prélèvement à jeun', text: 'Bilan lipidique à jeun (12 h)' },
+      { when: 'risque cardiovasculaire élevé', show: 'consultation de cardiologie', text: 'Consultation de cardiologie' },
+      { when: 'LDL > 2 g/L', show: 'avis spécialisé (hypercholestérolémie familiale ?)', text: 'Avis spécialisé : suspicion d\'hypercholestérolémie familiale' },
+    ],
+    rc: 'Dyslipidémie' },
 ];
-const order = CS ? ['Diabète type 2 : bilan annuel', 'Bilan lipidique', 'Bilan thyroïdien', 'Bilan d\'anémie', 'Bilan inflammatoire / infectieux', 'Sérologies virales (VHB, VHC, VIH, syphilis)', 'Bilan rénal', 'Bilan hépatique complet'] : [];
+const order = CS ? ['Diabète type 2 : bilan annuel', 'Dyslipidémie : bilan', 'Bilan thyroïdien', 'Bilan d\'anémie', 'Bilan inflammatoire / infectieux', 'Sérologies virales (VHB, VHC, VIH, syphilis)', 'Bilan rénal', 'Bilan hépatique complet'] : [];
 const BASE = PRESETS.map(p => RECO.find(r => r.replaces === p.name) || p).sort((a, b) => {
   const ia = order.indexOf(a.name), ib = order.indexOf(b.name);
   return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
