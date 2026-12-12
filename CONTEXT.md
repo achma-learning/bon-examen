@@ -1,8 +1,8 @@
 # bon-examen — AI Context File
-_Last synced: 2026-12-12 @ b40c8b8_
+_Last synced: 2026-12-12 @ f9d597c_
 
 ## 1. What This Is (Plain English)
-- **In one sentence:** a web page where a doctor ticks lab tests (or types "nfs", "crp"…) and prints a clean A4 "bon d'examens paracliniques" (lab request form) for a patient.
+- **In one sentence:** a web page where a doctor ticks lab tests (or types "nfs", "crp"…) and prints a clean "bon d'examens paracliniques" (lab request form) for a patient, on A5 by default (A4 if needed).
 - **Why it exists:** writing lab requests by hand in Moroccan public health facilities is slow and messy; this gives a fast, legible, official-looking sheet in a few keystrokes.
 - **Who uses it:** doctors in Moroccan *centres de santé* (primary care) first, CHU/hospital services second. Medical paperwork → be careful with exam names and the print layout.
 - **Vibe:** polished personal tool, production-adjacent (used on real patients' paperwork), no backend.
@@ -28,6 +28,7 @@ _Last synced: 2026-12-12 @ b40c8b8_
 - `assets/data/logos.js` — `LOGO.embleme`, `LOGO.bandeau` (base64 PNG, B&W) for the printed header.
 - `assets/data/regions.js` — `REGIONS` (12 Directions Régionales banners, 2.4 MB base64). Loaded **only** by `centre-de-sante.html`.
 - `docs/preview.png` — real screenshot used in the README.
+- `docs/cim11/` — WHO CIM-11/ICD-11 MMS PDFs (fr, en) + reference guide, CC BY-ND 3.0 IGO. Kept on purpose, not used by the app yet. ~27 MB; don't delete as "unused".
 
 ## 5. Rules For Editing This Code
 - Zero dependencies, zero build step. It must keep working by double-clicking the HTML file, offline. No `fetch()`, no ES modules (`type="module"` breaks on `file://`), no CDN.
@@ -36,22 +37,24 @@ _Last synced: 2026-12-12 @ b40c8b8_
 - UI language is French. Exam labels are copied verbatim from the catalogue (typos included, e.g. "enztmatique"); don't "fix" them, because presets match labels exactly.
 - Keyboard shortcuts for digits use `e.code` (`Digit1`/`Numpad1`), never `e.key`: users are on AZERTY keyboards where `1` needs Shift.
 - Shared logic goes in `app.js`, branched on `CS`/`MODE`. Never fork the code per page again (the originals were two 99 % identical files).
-- Keep the print sheet on one A4 page, black and white.
+- Print target: **A5 first, A4 second**, black and white. Desktop-first layout (1280×720 → 1920×1080); the mobile breakpoint is only a fallback.
 
 ## 6. Fragile Bits & Landmines
 - **Item IDs are positional** (`ci.gi.ii` = category/group/item index, `assets/app.js` ITEMS). Saved user presets, usage counts and the draft store these IDs. Reordering or inserting exams in `catalogue.js` silently remaps people's saved bilans. Append at the end of a group, or write a migration.
 - **Presets resolve by exact `[group, label]` text** (`resolve()`). A renamed label drops that exam from the bilan without any error. Check counts after editing (the side-panel button tooltip lists the resolved exams).
 - **Duplicate labels exist on purpose** (e.g. "Glycémie T0" in both O'Sullivan and HGPO, "pH" in gazométrie and bandelettes, group "Sérologie de la Rubéole" appears twice). That's why search results show `Catégorie › Groupe`.
 - **localStorage keys** are `demexam.<cs|chu>.<key>` (`presets`, `usage`, `draft`, `s_*` settings). Same prefix as the original single-file tool, so users keep their saved presets. Don't rename.
-- **Printing:** `beforeprint` rebuilds `#sheet` so Ctrl+P from the browser menu also works. `Ctrl+P` / `Ctrl+Enter` are intercepted in `app.js`.
+- **Printing:** `beforeprint` rebuilds `#sheet` so the browser menu's Print also works. `Ctrl+P` / `Ctrl+Enter` are intercepted in `app.js`. The `@page` size comes from a `<style>` injected by `setPage()` (`assets/app.js`), not from app.css.
+- **A5 → A4 fit check:** `fits()` renders `#sheet` off-screen (`.measuring`) at the printable width and compares heights in mm→px. That's why the `.sh-*` sheet styles live **outside** `@media print` and use only mm/pt sizes, and why header images have fixed mm heights (an image that hasn't loaded yet would otherwise measure 0). Moving those styles back into `@media print` silently breaks the check. `#sheet.a5` overrides scale everything to ~80 %.
+- **Order panel** (`aside.order`) doesn't scroll; only `.sel` flexes and scrolls, so "Autres examens" + Imprimer stay visible at 1366×768. Check that size after adding fields.
 - **Search ranking** (`score()`): alias exact match 100 > label prefix 60 > word prefix 40 > substring 20 > group 12/5, plus a popularity prior (`POP`: in presets/common list, capped at 15) and the user's own usage. Tuned so "glyc" → Glycémie à jeûn, "nfs" → NFS. Re-check those after touching weights.
 - `regions.js` is huge; never load it in `chu.html` and never inline it into `app.js`.
 - **Skip on cleanup passes:** `ALIAS`, `COMMON`, `CS_PRESETS` in `app.js` look like clutter but are the primary-care tuning.
 
 ## 7. Current State
-- **Last shipped:** home page + merged CS/CHU app, keyboard-driven (search ↑↓/Enter, Shift+Enter, Alt+1..9 bilans, Ctrl+Z undo, Backspace removes last, free text → "Autres examens"), draft auto-restore, CS-specific bilans (prénatal, HTA, tuberculose) and "Examens courants" block. App header logo removed; the printed header logos are unchanged.
-- **Working on now:** _Not yet figured out_. The user uploaded ICD-11 MMS PDFs (fr/en) with no instructions yet; maybe for diagnosis coding in "Renseignements cliniques".
-- **Next up:** 1) get field feedback from centre de santé users on the shortcuts; 2) decide what to do with ICD-11 (CIM-11) data; 3) optional history of printed bons.
+- **Last shipped:** A5 default print (`F` toggles, Ctrl+Shift+Enter = other format once, auto-fallback to A4), PC layout tuned for 1280–1920 px, CIM-11 PDFs stored in `docs/cim11/`. Before that: home page + merged CS/CHU app, keyboard-driven (search ↑↓/Enter, Shift+Enter, Alt+1..9 bilans, Ctrl+Z undo, Backspace removes last, free text → "Autres examens"), draft auto-restore, CS-specific bilans (prénatal, HTA, tuberculose) and "Examens courants" block. App header logo removed; the printed header logos are unchanged.
+- **Working on now:** _Not yet figured out_. The user likes the bilans types idea; more bilans may come.
+- **Next up:** 1) get field feedback from centre de santé users on the shortcuts; 2) maybe use the CIM-11 PDFs for diagnosis coding in "Renseignements cliniques" (needs extracting codes; license forbids adaptations, check before redistributing derived data); 3) optional history of printed bons.
 
 ## 8. Update Protocol (Verbatim)
 > **For the AI Assistant:** When asked to "Update CONTEXT.md":

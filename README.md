@@ -1,6 +1,6 @@
 # bon-examen
 
-> Tick lab tests (or type "nfs", "crp", "ecbu"), hit Ctrl+Enter, and print a clean A4 *bon d'examens paracliniques* for a Moroccan centre de santé or CHU.
+> Tick lab tests (or type "nfs", "crp", "ecbu"), hit Ctrl+Enter, and print a clean A5 (or A4) *bon d'examens paracliniques* for a Moroccan centre de santé or CHU.
 
 **Quick start:** 1. Download or clone the repo · 2. Open `index.html` in your browser · 3. Press `1`, type an exam, press `Ctrl+Enter` to print.
 
@@ -8,9 +8,11 @@
 
 ## What it is
 
-A lab request form you fill in with your keyboard. Search the 529 exams of the ERP Esculape catalogue, add a whole "bilan type" in one keystroke, and print a black-and-white A4 sheet with the official ministry or regional header.
+A lab request form you fill in with your keyboard. Search the 529 exams of the ERP Esculape catalogue, add a whole "bilan type" in one keystroke, and print a black-and-white sheet with the official ministry or regional header. It prints on **A5** (half a sheet) by default and switches to A4 by itself when the list is too long for one A5 page.
 
 It's built for doctors in *centres de santé* first: common primary-care exams are listed on top, and there are ready-made bilans for prenatal care, HTA follow-up and tuberculosis. A CHU/hospital mode adds file number, bed and sampling time.
+
+It's laid out for clinic PCs (1280×720 up to 1920×1080), not phones.
 
 The unusual part: **no install, no server, no internet.** You open the HTML file and it works, even offline on an old clinic PC. Nothing leaves the computer.
 
@@ -38,7 +40,9 @@ A typical prenatal visit, without touching the mouse:
 2. Type the name, `Enter`, the age, `Enter`, `F`, `Enter`, the CIN, `Enter`, the clinical notes, `Enter`. You land in the search box.
 3. Press `Alt+1` to add the **Bilan prénatal** (12 exams).
 4. Type `tsh` + `Enter` to add one more. Type `echo obstetricale` + `Enter`: it isn't a lab test, so it goes to "Autres examens".
-5. `Ctrl+Enter` prints. `X` starts the next patient.
+5. `Ctrl+Enter` prints on A5. `X` starts the next patient.
+
+Printing tip: put A5 paper in the printer (or a tray set to A5). The page size is set by the tool, so Chrome/Edge pick A5 in the print dialog on their own. `F` switches the default to A4, and `Ctrl+Shift+Enter` prints once in the other format.
 
 Handy keys: `/` search · `↑↓` move · `Shift+Enter` add and keep searching · `Backspace` (empty search) removes the last exam · `Ctrl+Z` undo · `U` urgent · `,` header settings · `?` every shortcut.
 
@@ -55,3 +59,4 @@ MIT — see [`LICENSE`](./LICENSE). The bundled Inter font is under the SIL Open
 ## See also
 
 - [`CONTEXT.md`](./CONTEXT.md) — for AI assistants joining the project
+- [`docs/cim11/`](./docs/cim11/) — WHO CIM-11 / ICD-11 reference PDFs (fr + en), kept for future diagnosis coding

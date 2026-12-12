@@ -174,7 +174,7 @@ document.querySelector('.app').innerHTML = `
   <div class="brand"><b>Bon d'examens paracliniques</b><span>${CS ? 'Centre de santé' : 'CHU / hôpital'} · <a href="${other.href}" title="Changer de mode">${other.name}</a> · <a href="index.html">Accueil</a></span></div>
   <div class="search">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input id="q" type="search" placeholder="Rechercher un examen ou un bilan… (nfs, crp, tsh, ecbu, prénatal)" autocomplete="off" spellcheck="false" aria-label="Rechercher un examen">
+    <input id="q" type="search" placeholder="Examen ou bilan… (nfs, crp, ecbu, prénatal)" autocomplete="off" spellcheck="false" aria-label="Rechercher un examen">
     <span class="hint"><kbd>/</kbd> <kbd>Ctrl K</kbd></span>
   </div>
   <div class="tools">
@@ -216,6 +216,7 @@ document.querySelector('.app').innerHTML = `
     <div class="f" style="margin-top:10px"><label for="p_autres">Autres examens (imagerie, ECG, anapath…) <kbd>A</kbd></label><textarea id="p_autres" rows="2" placeholder="Ex. Radiographie thoracique de face, échographie abdominale…"></textarea></div>
     <div class="actions">
       <button class="btn pri" id="bPrint" title="Imprimer (Ctrl+Entrée ou Ctrl+P)">Imprimer <span class="k">Ctrl ↵</span></button>
+      <button class="btn fmt" id="bFmt" title="Format du papier : A5 ou A4 (F)">A5</button>
       <button class="btn" id="bCopy" title="Copier le texte (C)">Copier</button>
       <button class="btn" id="bNew" title="Nouvelle demande (X)">Nouveau</button>
     </div>
@@ -235,6 +236,9 @@ document.body.insertAdjacentHTML('beforeend', `
       <div class="f"><label for="s_lieu">Fait à (lieu)</label><input type="text" id="s_lieu" placeholder="vide = pointillés"></div>
       <div class="f"><label for="s_med">Médecin prescripteur</label><input type="text" id="s_med" placeholder="Dr …"></div>
     </div>
+    <div class="f"><label for="s_paper">Format d'impression par défaut</label><select id="s_paper">
+      <option value="a5">A5 (148 × 210 mm) : demi-feuille, recommandé</option>
+      <option value="a4">A4 (210 × 297 mm)</option></select></div>
     <div class="f"><label for="s_logo">Logo de la feuille imprimée</label><select id="s_logo">
       ${CS ? '<option value="regional">Bandeau Direction Régionale (N&amp;B)</option>' : ''}
       <option value="embleme">Emblème MSPS, discret (N&amp;B)</option>
@@ -248,7 +252,8 @@ document.body.insertAdjacentHTML('beforeend', `
   <div class="db"><div class="keys">
     <h4>Partout</h4>
     <span><kbd>/</kbd> ou <kbd>Ctrl K</kbd></span><span>Rechercher un examen ou un bilan</span>
-    <span><kbd>Ctrl ↵</kbd> ou <kbd>Ctrl P</kbd></span><span>Imprimer le bon (A4)</span>
+    <span><kbd>Ctrl ↵</kbd> ou <kbd>Ctrl P</kbd></span><span>Imprimer le bon (A5 par défaut ; A4 automatiquement si la liste est trop longue)</span>
+    <span><kbd>Ctrl ⇧ ↵</kbd></span><span>Imprimer une fois dans l'autre format (A4 ↔ A5)</span>
     <span><kbd>Alt 1</kbd>…<kbd>Alt 9</kbd></span><span>Ajouter le bilan type n°1…9</span>
     <span><kbd>Ctrl Z</kbd></span><span>Annuler le dernier ajout / retrait</span>
     <span><kbd>Échap</kbd></span><span>Effacer la recherche, puis quitter le champ</span>
@@ -264,7 +269,7 @@ document.body.insertAdjacentHTML('beforeend', `
     <h4>Hors d'un champ</h4>
     <span><kbd>N</kbd> <kbd>R</kbd> <kbd>A</kbd> <kbd>D</kbd></span><span>Aller à Nom · Renseignements · Autres examens · Date</span>
     <span><kbd>1</kbd>…<kbd>9</kbd></span><span>Ajouter le bilan type n°1…9</span>
-    <span><kbd>U</kbd></span><span>Basculer URGENT</span>
+    <span><kbd>U</kbd> · <kbd>F</kbd></span><span>Basculer URGENT · Basculer le format A5 / A4</span>
     <span><kbd>P</kbd> · <kbd>C</kbd> · <kbd>X</kbd></span><span>Imprimer · Copier le texte · Nouvelle demande</span>
     <span><kbd>B</kbd></span><span>Enregistrer la sélection comme bilan personnel</span>
     <span><kbd>,</kbd> · <kbd>?</kbd></span><span>En-tête et prescripteur · Cette aide</span>
@@ -395,10 +400,10 @@ function renderBar() {
   const S = (k, t) => `<span>${k} ${t}</span>`;
   $('bar').innerHTML = (inSearch
     ? S('<kbd>↑</kbd><kbd>↓</kbd>', 'naviguer') + S('<kbd>↵</kbd>', 'cocher') + S('<kbd>⇧↵</kbd>', 'cocher et continuer') + S('<kbd>⌫</kbd>', 'retirer le dernier') + S('<kbd>Échap</kbd>', 'effacer')
-    : S('<kbd>/</kbd>', 'rechercher') + S('<kbd>N</kbd>', 'patient') + S('<kbd>1</kbd>–<kbd>9</kbd>', 'bilans types') + S('<kbd>U</kbd>', 'urgent') + S('<kbd>Ctrl ↵</kbd>', 'imprimer') + S('<kbd>X</kbd>', 'nouveau'))
+    : S('<kbd>/</kbd>', 'rechercher') + S('<kbd>N</kbd>', 'patient') + S('<kbd>1</kbd>–<kbd>9</kbd>', 'bilans types') + S('<kbd>U</kbd>', 'urgent') + S('<kbd>Ctrl ↵</kbd>', 'imprimer') + S('<kbd>F</kbd>', 'A5/A4') + S('<kbd>X</kbd>', 'nouveau'))
     + `<span class="sp">${S('<kbd>?</kbd>', 'tous les raccourcis')}</span>`;
 }
-function refresh() { render(true); renderNav(); renderSel(); saveDraft(); }
+function refresh() { render(true); renderNav(); renderSel(); saveDraft(); renderFmt(); }
 
 /* ---------- presets ---------- */
 function applyPresetObj(p) {
@@ -440,13 +445,14 @@ function newRequest(force) {
 const syncUrg = () => $('urgL').classList.toggle('on', $('p_urg').checked);
 
 /* ---------- settings ---------- */
-const SETS = ['s_region', 's_deleg', 's_etab', 's_svc', 's_lieu', 's_med', 's_logo'].filter(id => $(id));
+const SETS = ['s_region', 's_deleg', 's_etab', 's_svc', 's_lieu', 's_med', 's_logo', 's_paper'].filter(id => $(id));
 SETS.forEach(id => {
   const v = store.get(id, null);
   if (v !== null) $(id).value = v;
   else if (id === 's_region') $(id).value = '6';             // Marrakech-Safi
   if (id === 's_logo' && !$(id).value) $(id).value = CS ? 'regional' : 'embleme';
-  ['change', 'input'].forEach(ev => $(id).addEventListener(ev, () => { store.set(id, $(id).value); renderNotice(); }));
+  if (id === 's_paper' && !$(id).value) $(id).value = 'a5';
+  ['change', 'input'].forEach(ev => $(id).addEventListener(ev, () => { store.set(id, $(id).value); renderNotice(); renderFmt(); }));
 });
 function openSettings() { $('dSet').showModal(); const f = $(CS ? 's_etab' : 's_etab'); f && f.focus(); }
 
@@ -483,14 +489,46 @@ function buildSheet() {
     <div class="sh-rc"><b>Renseignements cliniques :</b> ${esc(val('p_rc'))}</div>
     <div class="sh-list">${list}</div>
     ${val('p_autres') ? `<div class="sh-other"><b>Autres examens :</b>\n${esc(val('p_autres'))}</div>` : ''}
-    <div class="sh-foot"><div class="fait">Fait à : ${val('s_lieu') ? '<b>' + esc(val('s_lieu')) + '</b>' : '..................................'}<br><br>le ${faitDate()}<br><br>Médecin prescripteur : ${val('s_med') ? '<b>' + esc(val('s_med')) + '</b>' : '..............................'}</div><div class="sig">Cachet et signature</div></div>`;
+    <div class="sh-foot"><div class="fait"><p>Fait à : ${val('s_lieu') ? '<b>' + esc(val('s_lieu')) + '</b>' : '..................................'}</p><p>le ${faitDate()}</p><p>Médecin prescripteur : ${val('s_med') ? '<b>' + esc(val('s_med')) + '</b>' : '..............................'}</p></div><div class="sig">Cachet et signature</div></div>`;
 }
-function doPrint() {
+/* paper format: A5 by default, A4 on demand or automatically when the list doesn't fit one A5 page */
+const PAGE = { a5: { size: 'A5', mv: 8, mh: 9, w: 148, h: 210 }, a4: { size: 'A4', mv: 12, mh: 13, w: 210, h: 297 } };
+const pageCss = document.createElement('style'); document.head.appendChild(pageCss);
+const paper = () => $('s_paper').value === 'a4' ? 'a4' : 'a5';
+function setPage(f) {
+  const P = PAGE[f];
+  pageCss.textContent = `@page{size:${P.size} portrait;margin:${P.mv}mm ${P.mh}mm}`;
+  $('sheet').className = f;
+}
+function fits(f) {            // render off-screen at the exact printable width and compare heights (mm → px at 96 dpi)
+  const s = $('sheet'), P = PAGE[f];
+  buildSheet(); s.className = f + ' measuring'; s.style.width = (P.w - 2 * P.mh) + 'mm';
+  const ok = s.scrollHeight <= (P.h - 2 * P.mv - 3) * 96 / 25.4;
+  s.className = f; s.style.width = '';
+  return ok;
+}
+const pick = pref => pref === 'a5' && !fits('a5') ? 'a4' : pref;
+let printing = null;
+function doPrint(other) {
   if (!sel.size && !val('p_autres')) { toast('Aucun examen sélectionné'); return; }
-  buildSheet(); window.print();
+  const pref = other ? (paper() === 'a5' ? 'a4' : 'a5') : paper(), f = pick(pref);
+  printing = f; setPage(f); buildSheet();
+  if (f !== pref) toast('Liste trop longue pour un A5 : impression en A4');
+  window.print();
 }
-window.addEventListener('beforeprint', buildSheet);   // covers the browser's own menu too
-window.addEventListener('afterprint', () => toast('Imprimé · X = nouvelle demande'));
+window.addEventListener('beforeprint', () => { if (!printing) { const f = pick(paper()); setPage(f); buildSheet(); } });  // browser menu
+window.addEventListener('afterprint', () => { toast(`Imprimé en ${(printing || paper()).toUpperCase()} · X = nouvelle demande`); printing = null; });
+let fmtT;
+function renderFmt() {        // live indicator on the format button, debounced (builds the sheet off-screen)
+  clearTimeout(fmtT);
+  fmtT = setTimeout(() => {
+    const b = $('bFmt'), p = paper(), over = p === 'a5' && (sel.size || val('p_autres')) && !fits('a5');
+    b.textContent = over ? 'A5 → A4' : p.toUpperCase();
+    b.classList.toggle('warn', !!over);
+    b.title = over ? 'Trop long pour une page A5 : sera imprimé en A4 (F pour changer)' : `Format : ${p.toUpperCase()} (F pour basculer A5/A4)`;
+  }, 250);
+}
+function toggleFmt() { const v = paper() === 'a5' ? 'a4' : 'a5'; $('s_paper').value = v; store.set('s_paper', v); renderFmt(); toast('Format par défaut : ' + v.toUpperCase()); }
 
 function asText() {
   const L = [];
@@ -546,7 +584,7 @@ $('catnav').addEventListener('click', e => {
   if (qv()) clearQuery();
   const t = $(a.dataset.c === 'common' ? 'c-common' : 'c' + a.dataset.c); t && t.scrollIntoView({ block: 'start' });
 });
-$('bPrint').onclick = doPrint; $('bCopy').onclick = copyText; $('bNew').onclick = () => newRequest();
+$('bPrint').onclick = e => doPrint(e.shiftKey); $('bFmt').onclick = toggleFmt; $('bCopy').onclick = copyText; $('bNew').onclick = () => newRequest();
 $('bSave').onclick = savePreset; $('bSet').onclick = openSettings; $('bHelp').onclick = () => $('dHelp').showModal();
 $('p_urg').addEventListener('change', () => { syncUrg(); saveDraft(); });
 
@@ -588,7 +626,7 @@ $('p_sexe').addEventListener('input', e => {
   const v = e.target.value.toUpperCase().replace('H', 'M');
   e.target.value = /^[MF]$/.test(v) ? v : '';
 });
-document.querySelector('aside.order').addEventListener('input', saveDraft);
+document.querySelector('aside.order').addEventListener('input', () => { saveDraft(); renderFmt(); });
 
 const isField = el => el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable ||
   (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit'].includes(el.type)));
@@ -598,7 +636,7 @@ function focusSearch() { q.focus(); q.select(); }
 document.addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return;          // dialogs handle their own keys (Esc closes)
   const k = e.key, ae = document.activeElement, typing = isField(ae), mod = e.ctrlKey || e.metaKey;
-  if (mod && k === 'Enter') { e.preventDefault(); doPrint(); return; }
+  if (mod && k === 'Enter') { e.preventDefault(); doPrint(e.shiftKey); return; }
   if (mod && !e.shiftKey && (k === 'p' || k === 'P')) { e.preventDefault(); doPrint(); return; }
   if (mod && (k === 'k' || k === 'K')) { e.preventDefault(); focusSearch(); return; }
   if (mod && !e.shiftKey && (k === 'z' || k === 'Z') && (!typing || (ae === q && !q.value))) { e.preventDefault(); undoLast(); return; }
@@ -615,6 +653,7 @@ document.addEventListener('keydown', e => {
     case 'd': e.preventDefault(); $('p_date').focus(); break;
     case 'u': e.preventDefault(); $('p_urg').checked = !$('p_urg').checked; syncUrg(); saveDraft(); toast($('p_urg').checked ? 'URGENT activé' : 'URGENT désactivé'); break;
     case 'p': e.preventDefault(); doPrint(); break;
+    case 'f': e.preventDefault(); toggleFmt(); break;
     case 'c': e.preventDefault(); copyText(); break;
     case 'x': e.preventDefault(); newRequest(); break;
     case 'b': e.preventDefault(); savePreset(); break;
@@ -628,7 +667,7 @@ document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () 
 $('p_date').value = today();
 const restored = loadDraft();
 if (!$('p_date').value) $('p_date').value = today();
-syncUrg(); renderPresets(); refresh(); renderNotice(); renderBar();
+setPage(paper()); syncUrg(); renderPresets(); refresh(); renderNotice(); renderBar();
 if (restored) { toast('Demande en cours restaurée · X pour recommencer'); focusSearch(); }
 else $('p_nom').focus();
 })();
