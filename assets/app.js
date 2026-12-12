@@ -133,13 +133,53 @@ const CS_PRESETS = [
     ['Bilan Rénal', 'Acide urique'], ['Protéines Urinaires', 'Protéinurie/Créatininurie Urinaire']] },
   { name: 'Recherche de tuberculose', items: [['BACTÉRIOLOGIE', 'Recherche de BK sur crachats 3 jours de suite'], ['BACTÉRIOLOGIE', 'Genexpert sur crachats']] },
 ];
-const order = CS ? ['Suivi du diabète', 'Bilan lipidique', 'Bilan thyroïdien', 'Bilan d\'anémie', 'Bilan inflammatoire / infectieux', 'Sérologies virales (VHB, VHC, VIH, syphilis)', 'Bilan rénal', 'Bilan hépatique complet'] : [];
-const BASE = [...PRESETS].sort((a, b) => {
+/* Recommendation-based bilans (source: RecoMédicales). They replace the generic catalogue preset of the same topic.
+ * items = always · opt = depends on the patient (asked when applying) · autres = non-lab exams → "Autres examens" · rc = clinical note */
+const RECO = [
+  { name: 'Diabète type 2 : bilan annuel', replaces: 'Suivi du diabète',
+    src: 'https://recomedicales.fr/recommandations/diabete-type-2/',
+    note: 'HbA1c tous les 3 à 6 mois · bilan lipidique à jeun · FIB-4 avec ASAT, ALAT, plaquettes (NFS) et âge · DFG par CKD-EPI.',
+    items: [['Glycémies', 'HbA1c'],
+      ['Bilan Lipidique', 'Cholestérol LDLc'], ['Bilan Lipidique', 'Cholestérol HDL'], ['Bilan Lipidique', 'Cholestérol total'], ['Bilan Lipidique', 'Triglycérides'],
+      ['Bilan Hépatique', 'TRANSAMINASES O (TGO=ASAT)'], ['Bilan Hépatique', 'TRANSAMINASES P (TGP=ALAT)'], ['Bilan Hépatique', 'GGT'], ['Bilan Hépatique', 'PAL'],
+      ['Temps de Quick / Taux de prothrombine / INR', 'Taux de prothrombine/INR'], ['BILAN HEMATOLOGIE', 'Numération formule sanguine'],
+      ['Créatinine', 'Créatinine'], ['Bilan Rénal', 'Clairance de créatinine/MDRD'], ['Protéines Urinaires', 'MicroAlbuminurie/Créatininurie (ACR)']],
+    opt: [
+      { when: 'HTA', show: 'ionogramme sanguin', items: [['Ionogramme', 'Sodium'], ['Ionogramme', 'Potassium'], ['Ionogramme', 'Chlorures'], ['Ionogramme', 'Bicarbonate']] },
+      { when: 'obésité, HTA, dyslipidémie, maladie rénale, coronaropathie, femme ou bas niveau socio-économique', show: '(NT-pro)BNP', items: [['Cœur', 'Pro BNP']] },
+    ],
+    autres: [{ text: 'ECG', on: true }, { text: "Fond d'œil (tous les 2 ans si bien contrôlé)", on: true }],
+    rc: 'Diabète de type 2, bilan annuel' },
+  { name: 'HTA : bilan initial', replaces: 'Suivi HTA',
+    src: 'https://recomedicales.fr/recommandations/hypertension-arterielle/',
+    note: "Rénine / aldostérone : le matin, prélevé assis, sans restriction sodée (suggestion Endocrine Society 2025, considérer ESC 2024). Dépistage des complications : ionogramme, créatinine + DFG CKD-EPI, RAC, ECG. Risque CV modéré mésestimé (hérédité, maladie inflammatoire, antécédents gravidiques, VIH, Asie du Sud-Est…) : avis spécialisé (coroscanner, score CAC > 100 Agatston ; dopplers artériels).",
+    items: [['BILAN HEMATOLOGIE', 'Numération formule sanguine'], ['Glycémies', 'Glycémie à jeûn'],
+      ['Bilan Lipidique', 'Cholestérol LDLc'], ['Bilan Lipidique', 'Cholestérol HDL'], ['Bilan Lipidique', 'Cholestérol total'], ['Bilan Lipidique', 'Triglycérides'],
+      ['Bilan Ph – Ca – Mg', 'Calcium'], ['Thyroïde', 'TSH us'],
+      ['Ionogramme', 'Sodium'], ['Ionogramme', 'Potassium'], ['Ionogramme', 'Chlorures'], ['Ionogramme', 'Bicarbonate'],
+      ['Créatinine', 'Créatinine'], ['Bilan Rénal', 'Clairance de créatinine/MDRD'], ['Protéines Urinaires', 'MicroAlbuminurie/Créatininurie (ACR)']],
+    autres: [{ text: 'Rénine, aldostérone, rapport aldostérone/rénine (le matin, prélevé assis, sans restriction sodée)', on: true },
+      { text: 'ECG 12 dérivations', on: true }],
+    opt: [
+      { when: 'anomalie ECG, signes ou symptômes de cardiopathie', show: 'échocardiographie', text: 'Échocardiographie transthoracique (ETT)' },
+      { when: "atteinte rénale ou suspicion d'HTA secondaire", show: 'échodoppler des artères rénales', text: 'Échodoppler des artères rénales' },
+      { when: "risque cardiovasculaire modéré mésestimé ou avec facteurs surajoutés", show: 'avis spécialisé', text: 'Avis spécialisé : coroscanner (score calcique) et/ou dopplers artériels' },
+      { show: "Recherche d'AOMI", text: "Recherche d'AOMI" },
+      { show: "Fond d'œil", text: "Fond d'œil" },
+      { when: "déclin cognitif, antécédent familial d'hémorragie cérébrale à l'âge moyen ou de démence précoce", show: 'IRM cérébrale', text: 'IRM cérébrale' },
+    ],
+    rc: 'HTA, bilan initial' },
+];
+const order = CS ? ['Diabète type 2 : bilan annuel', 'Bilan lipidique', 'Bilan thyroïdien', 'Bilan d\'anémie', 'Bilan inflammatoire / infectieux', 'Sérologies virales (VHB, VHC, VIH, syphilis)', 'Bilan rénal', 'Bilan hépatique complet'] : [];
+const BASE = PRESETS.map(p => RECO.find(r => r.replaces === p.name) || p).sort((a, b) => {
   const ia = order.indexOf(a.name), ib = order.indexOf(b.name);
   return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
 });
-const ALLP = (CS ? [...CS_PRESETS.slice(0, 1), CS_PRESETS[1], ...BASE.slice(0, 1), ...CS_PRESETS.slice(2), ...BASE.slice(1)] : BASE)
-  .map(p => ({ name: p.name, ids: resolve(p.items) }));
+const CSP = CS_PRESETS.map(p => RECO.find(r => r.replaces === p.name) || p);
+const PLIST = CS ? [CSP[0], CSP[1], BASE[0], ...CSP.slice(2), ...BASE.slice(1)] : [...BASE];
+RECO.forEach(r => { if (!PLIST.includes(r)) PLIST.push(r); });
+const ALLP = PLIST
+  .map(p => ({ ...p, ids: resolve(p.items), opt: (p.opt || []).map(o => ({ ...o, ids: resolve(o.items || []) })) }));
 /* popularity prior: exams that appear in bilans / the common list win ties (glyc → Glycémie à jeûn, not Glycosurie) */
 const POP = {};
 ALLP.forEach(p => p.ids.forEach(i => { POP[i] = (POP[i] || 0) + 3; }));
@@ -265,6 +305,11 @@ document.body.insertAdjacentHTML('beforeend', `
       <option value="none">Aucun logo (texte seul)</option></select></div>
   </div>
   <div class="df">Mémorisé sur ce poste. <button class="btn pri" value="ok">OK <span class="k">↵</span></button></div>
+</form></dialog>
+<dialog id="dPre" class="dpre"><form method="dialog">
+  <div class="dh"><b></b><button class="btn quiet" value="x" aria-label="Fermer">✕</button></div>
+  <div class="db" id="dPreBody"></div>
+  <div class="df"><span><kbd>1</kbd>… cocher / décocher · <kbd>Échap</kbd> annuler</span><button class="btn pri" value="ok">Ajouter <span class="k">↵</span></button></div>
 </form></dialog>
 <dialog id="dHelp"><form method="dialog">
   <div class="dh"><b>Raccourcis clavier</b><button class="btn quiet" value="x" aria-label="Fermer">✕</button></div>
@@ -427,9 +472,40 @@ function refresh() { render(true); renderNav(); renderSel(); saveDraft(); render
 
 /* ---------- presets ---------- */
 function applyPresetObj(p) {
+  if ((p.opt && p.opt.length) || (p.autres && p.autres.length)) { openPresetDialog(p); return; }
   const add = p.ids.filter(i => !sel.has(i));
   if (!add.length) { toast(`« ${p.name} » déjà coché`); return; }
   setSel(add, `${p.name} : +${add.length} examen${add.length > 1 ? 's' : ''}`);
+}
+/* bilan with conditions: small dialog, digits toggle the options, Enter adds, Esc cancels */
+let curPreset = null;
+function openPresetDialog(p) {
+  curPreset = p;
+  const lab = id => SHORT[BYID[id].label] || BYID[id].label;
+  const boxes = [
+    ...(p.autres || []).map((a, i) => ({ k: 'a' + i, on: a.on !== false, html: `${esc(a.text)} <span class="mut">(dans « Autres examens »)</span>` })),
+    ...p.opt.map((o, i) => ({ k: 'o' + i, on: !!o.on, html: (o.when ? `Si ${esc(o.when)} → <b>${esc(o.show)}</b>` : `<b>${esc(o.show)}</b>`) + (o.text ? ' <span class="mut">(dans « Autres examens »)</span>' : '') })),
+    ...(p.rc ? [{ k: 'rc', on: !val('p_rc'), html: `Renseignements cliniques : « ${esc(p.rc)} »` }] : []),
+  ];
+  $('dPre').querySelector('.dh b').textContent = p.name;
+  $('dPreBody').innerHTML = `${p.note ? `<p class="pnote">${esc(p.note)}${p.src ? ` <a href="${esc(p.src)}" target="_blank" rel="noopener">RecoMédicales ↗</a>` : ''}</p>` : ''}
+    <div class="pbase"><b>Toujours (${p.ids.length}) :</b> ${p.ids.map(lab).map(esc).join(', ')}</div>
+    <div class="popts">${boxes.map((b, i) => `<label><input type="checkbox" data-k="${b.k}" ${b.on ? 'checked' : ''}><kbd>${i + 1}</kbd><span>${b.html}</span></label>`).join('')}</div>`;
+  $('dPre').showModal();
+  const f = $('dPreBody').querySelector('input'); f && f.focus();
+}
+function confirmPreset() {
+  const p = curPreset; if (!p) return;
+  const on = k => { const e = $('dPreBody').querySelector(`[data-k="${k}"]`); return e && e.checked; };
+  const ids = [...p.ids]; p.opt.forEach((o, i) => { if (on('o' + i)) ids.push(...o.ids); });
+  const extra = [...(p.autres || []).filter((x, i) => on('a' + i)).map(x => x.text), ...p.opt.filter((o, i) => o.text && on('o' + i)).map(o => o.text)];
+  const add = ids.filter(i => !sel.has(i));
+  if (add.length) setSel(add, `${p.name} : +${add.length} examen${add.length > 1 ? 's' : ''}`);
+  const a = $('p_autres'); const lines = a.value.split('\n').map(x => x.trim()).filter(Boolean);
+  extra.forEach(t => { if (!lines.some(l => norm(l) === norm(t))) lines.push(t); });
+  a.value = lines.join('\n');
+  if (p.rc && on('rc') && !norm(val('p_rc')).includes(norm(p.rc))) $('p_rc').value = [val('p_rc'), p.rc].filter(Boolean).join(', ');
+  curPreset = null; saveDraft(); renderFmt(); syncChips(); refresh();
 }
 function applyPreset(i) { const p = allPresets()[i]; if (p) applyPresetObj(p); }
 function savePreset() {
@@ -775,6 +851,12 @@ document.addEventListener('keydown', e => {
   }
 });
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => { renderNotice(); q.focus(); }));
+$('dPre').addEventListener('keydown', e => {
+  const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+  if (m && !e.ctrlKey && !e.altKey && !e.metaKey) { const b = $('dPreBody').querySelectorAll('input')[+m[1] - 1]; if (b) { e.preventDefault(); b.checked = !b.checked; } }
+  else if (e.key === 'Enter') { e.preventDefault(); $('dPre').close('ok'); }
+});
+$('dPre').addEventListener('close', () => { if ($('dPre').returnValue === 'ok') confirmPreset(); curPreset = null; $('dPre').returnValue = ''; });
 
 /* ---------- init ---------- */
 $('p_date').value = today();

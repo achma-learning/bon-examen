@@ -285,3 +285,13 @@ details.manual summary{cursor:pointer;color:var(--mut);margin-bottom:8px}
 .sh-list.pad ul.ck li{break-inside:avoid;font-size:9.5pt;padding:.7mm 0}
 #sheet.a5 .sh-list.pad{column-gap:3mm}
 #sheet.a5 .sh-list.pad ul.ck li{font-size:7.8pt;padding:.35mm 0}
+.dpre{width:min(640px,94vw)}
+.pnote{margin:0 0 10px;font-size:13px;color:var(--mut)}
+.pbase{font-size:13px;background:#f7f8fa;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;margin-bottom:12px;line-height:1.5}
+.popts{display:grid;gap:6px}
+.popts label{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;cursor:pointer;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r)}
+.popts label:hover{border-color:var(--acc-line)}
+.popts input{margin-top:3px;accent-color:var(--acc)}
+.popts .mut,.mut{color:var(--mut)}
+.dpre .db{max-height:64vh}
+.popts h5{margin:6px 0 0;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
