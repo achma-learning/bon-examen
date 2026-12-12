@@ -127,15 +127,50 @@ const CS_PRESETS = [
     ['Sérologie Toxoplasmose', 'TOXOPLASMOSE (IgG)'], ['Sérologie Toxoplasmose', 'TOXOPLASMOSE (IgM)'], ['Sérologie de la Rubéole', 'Ac anti virus de la Rubéole IgG'],
     ['Sérologie Syphilitique (sang)', 'TPHA qualitatif'], ['Sérologie Syphilitique (sang)', 'VDRL qualitatif'], ["Sérologie de l'Hépatite B", 'Ag HBs'],
     ['Sérologie du VIH 1+2', 'Serologie VIH (1/2)'], ['BACTÉRIOLOGIE', 'Examen Cytobactériologique des Urines']] },
+  { name: 'Bilan prénatal (2ᵉ consultation)', items: [] },     // replaced by the RECO entry below (keeps its place in the list)
   { name: 'Suivi HTA', items: [
     ['Créatinine', 'Créatinine'], ['Bilan Rénal', 'Clairance de créatinine/MDRD'], ['Ionogramme', 'Sodium'], ['Ionogramme', 'Potassium'], ['Glycémies', 'Glycémie à jeûn'],
     ['Bilan Lipidique', 'Cholestérol total'], ['Bilan Lipidique', 'Triglycérides'], ['Bilan Lipidique', 'Cholestérol HDL'], ['Bilan Lipidique', 'Cholestérol LDLc'],
     ['Bilan Rénal', 'Acide urique'], ['Protéines Urinaires', 'Protéinurie/Créatininurie Urinaire']] },
   { name: 'Recherche de tuberculose', items: [['BACTÉRIOLOGIE', 'Recherche de BK sur crachats 3 jours de suite'], ['BACTÉRIOLOGIE', 'Genexpert sur crachats']] },
 ];
-/* Recommendation-based bilans (source: RecoMédicales). They replace the generic catalogue preset of the same topic.
+/* prénatal 1st consultation (national protocol), reused by CPN2 when the woman comes for the first time later in pregnancy */
+const CPN1 = [['TRANSFUSION', 'GROUPAGE ABO RH1'], ['BILAN HEMATOLOGIE', 'Numération formule sanguine'], ['Glycémies', 'Glycémie à jeûn'],
+  ['Sérologie de la Rubéole', 'Ac anti virus de la Rubéole IgG'], ['Sérologie Toxoplasmose', 'TOXOPLASMOSE (IgG)'], ['Sérologie Toxoplasmose', 'TOXOPLASMOSE (IgM)'],
+  ['Sérologie Syphilitique (sang)', 'VDRL qualitatif'], ['Sérologie Syphilitique (sang)', 'TPHA qualitatif'], ['Protéines Urinaires', 'Protéinurie Urinaire']];
+/* Recommendation-based bilans (source: RecoMédicales, or a Moroccan national protocol when `ref` is set). They replace the generic catalogue preset of the same topic.
  * items = always · opt = depends on the patient (asked when applying) · autres = non-lab exams → "Autres examens" · rc = clinical note */
 const RECO = [
+  { name: 'Grossesse : CPN1 (avant 12–15 SA)', replaces: 'Bilan prénatal (1ʳᵉ consultation)',
+    ref: 'Protocole national, arrêté n° 2519-05 (suivi de la grossesse)',
+    note: "4 consultations prénatales (CPN1 avant la fin du 3ᵉ mois, CPN2 24–28 SA, CPN3 32–34 SA, CPN4 36–38 SA ; l'OMS en recommande 8). CPN1 : confirmer la grossesse (examen clinique, test urinaire, échographie). Échographies : 3 au minimum (12, 22 et 32 SA). Hémoglobinémie → NFS ; albuminurie → protéinurie.",
+    items: CPN1,
+    opt: [
+      { show: 'Sérologie VIH (systématique, après consentement)', on: true, items: [['Sérologie du VIH 1+2', 'Serologie VIH (1/2)']] },
+      { when: 'Rh négatif', show: 'RAI (agglutinines irrégulières)', items: [['RAE', RAI]] },
+      { when: "signes d'infection urinaire", show: 'ECBU', items: [['BACTÉRIOLOGIE', 'Examen Cytobactériologique des Urines']] },
+    ],
+    autres: [{ text: 'Échographie obstétricale du 1er trimestre', on: true }],
+    rc: 'Grossesse, CPN1' },
+  { name: 'Grossesse : CPN2 (24–28 SA)', replaces: 'Bilan prénatal (2ᵉ consultation)',
+    ref: 'Protocole national, arrêté n° 2519-05 (suivi de la grossesse)',
+    note: "CPN2 : échographie, NFS, glycémie, Ag HBs. CPN3 (32–34 SA) : examens de 2ᵉ intention selon l'état de la femme. CPN4 (36–38 SA) : échographie, scano-pelvimétrie si nécessité médicale. Première venue après la CPN1 : demander aussi tous les bilans des consultations précédentes.",
+    items: [['BILAN HEMATOLOGIE', 'Numération formule sanguine'], ['Glycémies', 'Glycémie à jeûn'], ["Sérologie de l'Hépatite B", 'Ag HBs']],
+    opt: [
+      { when: 'première consultation prénatale à ce terme', show: 'bilan de la CPN1 (groupage, rubéole, toxoplasmose, VDRL-TPHA, protéinurie, VIH)',
+        items: [...CPN1, ['Sérologie du VIH 1+2', 'Serologie VIH (1/2)']] },
+      { when: 'Rh négatif', show: 'RAI (agglutinines irrégulières)', items: [['RAE', RAI]] },
+      { when: 'nécessité médicale', show: 'bilan de coagulation (TP, TCA)', items: [['Temps de Quick / Taux de prothrombine / INR', 'Taux de prothrombine/INR'], ['Temps de Quick / Taux de prothrombine / INR', 'Temps de céphaline avec activateur']] },
+    ],
+    autres: [{ text: 'Échographie obstétricale', on: true }],
+    rc: 'Grossesse, CPN2' },
+  { name: 'Tuberculose : diagnostic', replaces: 'Recherche de tuberculose',
+    ref: 'Programme national de lutte antituberculeuse (guide de prise en charge 2020, PSN TB 2024-2030)',
+    note: "Signes évocateurs persistant plus de 15 jours : toux sèche ou productive, fièvre, sueurs nocturnes, altération de l'état général (amaigrissement, asthénie, anorexie). Xpert MTB/RIF = test de première intention (tuberculose pulmonaire et neuro-méningée) ; il détecte aussi la résistance à la rifampicine.",
+    items: [['BACTÉRIOLOGIE', 'Genexpert sur crachats']],
+    opt: [{ when: 'suivi du traitement ou Xpert indisponible', show: 'BK sur crachats (3 jours)', items: [['BACTÉRIOLOGIE', 'Recherche de BK sur crachats 3 jours de suite']] }],
+    autres: [{ text: 'Radiographie thoracique de face', on: true }],
+    rc: 'Suspicion de tuberculose' },
   { name: 'Diabète type 2 : bilan annuel', replaces: 'Suivi du diabète',
     src: 'https://recomedicales.fr/recommandations/diabete-type-2/',
     note: 'HbA1c tous les 3 à 6 mois · bilan lipidique à jeun · FIB-4 avec ASAT, ALAT, plaquettes (NFS) et âge · DFG par CKD-EPI.',
@@ -202,7 +237,7 @@ const BASE = PRESETS.map(p => RECO.find(r => r.replaces === p.name) || p).sort((
   return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
 });
 const CSP = CS_PRESETS.map(p => RECO.find(r => r.replaces === p.name) || p);
-const PLIST = CS ? [CSP[0], CSP[1], BASE[0], ...CSP.slice(2), ...BASE.slice(1)] : [...BASE];
+const PLIST = CS ? [CSP[0], CSP[1], CSP[2], BASE[0], ...CSP.slice(3), ...BASE.slice(1)] : [...BASE];
 RECO.forEach(r => { if (!PLIST.includes(r)) PLIST.push(r); });
 const ALLP = PLIST
   .map(p => ({ ...p, ids: resolve(p.items), opt: (p.opt || []).map(o => ({ ...o, ids: resolve(o.items || []) })) }));
@@ -513,12 +548,12 @@ function assistHTML() {
   const card = (p, i) => {
     const r = rows.push({ t: 'preset', p }) - 1, lab = id => SHORT[BYID[id].label] || BYID[id].label;
     const n = p.ids.length, nopt = (p.opt || []).length + (p.autres || []).length;
-    return `<div class="it card${p.src ? ' reco' : ''}" data-r="${r}">${i < 9 ? `<kbd>${i + 1}</kbd>` : '<span class="nk"></span>'}<div>
-      <b>${esc(p.name)}</b><small>${n} examen${n > 1 ? 's' : ''}${nopt ? ` + ${nopt} selon le contexte` : ''}${p.src ? ' · RecoMédicales' : ''}${p.mine ? ' · personnel' : ''}</small>
+    return `<div class="it card${p.src || p.ref ? ' reco' : ''}" data-r="${r}">${i < 9 ? `<kbd>${i + 1}</kbd>` : '<span class="nk"></span>'}<div>
+      <b>${esc(p.name)}</b><small>${n} examen${n > 1 ? 's' : ''}${nopt ? ` + ${nopt} selon le contexte` : ''}${p.src ? ' · RecoMédicales' : p.ref ? ' · Protocole national' : ''}${p.mine ? ' · personnel' : ''}</small>
       <span class="ex">${esc(p.ids.slice(0, 6).map(lab).join(', '))}${n > 6 ? '…' : ''}</span></div></div>`;
   };
   return `<div class="steps" id="steps">${stepsHTML()}</div>
-    <div class="vhead"><h2>Choisissez un bilan type</h2><span>Les bilans RecoMédicales demandent le contexte (HTA, traitement…) avant d'ajouter.</span></div>
+    <div class="vhead"><h2>Choisissez un bilan type</h2><span>Les bilans guidés (RecoMédicales, protocoles nationaux) demandent le contexte avant d'ajouter.</span></div>
     <div class="cards">${allPresets().map(card).join('')}</div>${findHint}`;
 }
 function setView(v, quiet) {
@@ -587,7 +622,7 @@ function openPresetDialog(p) {
     ...(p.rc ? [{ k: 'rc', on: !val('p_rc'), html: `Renseignements cliniques : « ${esc(p.rc)} »` }] : []),
   ];
   $('dPre').querySelector('.dh b').textContent = p.name;
-  $('dPreBody').innerHTML = `${p.note ? `<p class="pnote">${esc(p.note)}${p.src ? ` <a href="${esc(p.src)}" target="_blank" rel="noopener">RecoMédicales ↗</a>` : ''}</p>` : ''}
+  $('dPreBody').innerHTML = `${p.note ? `<p class="pnote">${esc(p.note)}${p.src ? ` <a href="${esc(p.src)}" target="_blank" rel="noopener">RecoMédicales ↗</a>` : p.ref ? ` <i>Source : ${esc(p.ref)}.</i>` : ''}</p>` : ''}
     <div class="pbase"><b>Toujours (${p.ids.length}) :</b> ${p.ids.map(lab).map(esc).join(', ')}</div>
     <div class="popts">${boxes.map((b, i) => `<label><input type="checkbox" data-k="${b.k}" ${b.on ? 'checked' : ''}><kbd>${i + 1}</kbd><span>${b.html}</span></label>`).join('')}</div>`;
   $('dPre').showModal();
