@@ -245,6 +245,9 @@ document.body.insertAdjacentHTML('beforeend', `
     <div class="f"><label for="s_etab">${CS ? 'Centre de santé' : 'Établissement'}</label><input type="text" id="s_etab" placeholder="${CS ? 'Centre de santé …' : 'CHU Mohammed VI – Marrakech'}"></div>
     ${CS ? '' : '<div class="f"><label for="s_svc">Service</label><input type="text" id="s_svc" placeholder="Service de …"></div>'}
     <div class="f"><label for="s_lieu">Fait à (lieu)</label><input type="text" id="s_lieu" placeholder="vide = pointillés"></div>
+    <div class="f"><label for="s_extra">Page 2</label><select id="s_extra">
+      <option value="on">Ajouter un bon vierge en page 2 (2 pages par impression)</option>
+      <option value="off">Imprimer seulement le bon du patient (1 page)</option></select></div>
     <div class="f"><label for="s_paper">Format d'impression par défaut</label><select id="s_paper">
       <option value="a5">A5 (148 × 210 mm) : demi-feuille, recommandé</option>
       <option value="a4">A4 (210 × 297 mm)</option></select></div>
@@ -464,13 +467,14 @@ const syncUrg = () => $('urgL').classList.toggle('on', $('p_urg').checked);
 
 /* ---------- settings ---------- */
 if (store.get('logo_v', 0) < 2) { store.set('s_logo', 'msps'); store.set('logo_v', 2); }   // one-time switch to the MSPS logo (user request)
-const SETS = ['s_ville', 's_region', 's_deleg', 's_etab', 's_svc', 's_lieu', 's_logo', 's_paper'].filter(id => $(id));
+const SETS = ['s_ville', 's_region', 's_deleg', 's_etab', 's_svc', 's_lieu', 's_logo', 's_paper', 's_extra'].filter(id => $(id));
 SETS.forEach(id => {
   const v = store.get(id, null);
   if (v !== null) $(id).value = v;
   else if (id === 's_region') $(id).value = '6';             // Marrakech-Safi
   if (id === 's_logo' && !$(id).value) $(id).value = 'msps';
   if (id === 's_paper' && !$(id).value) $(id).value = 'a5';
+  if (id === 's_extra' && !$(id).value) $(id).value = 'on';
   ['change', 'input'].forEach(ev => $(id).addEventListener(ev, () => { store.set(id, $(id).value); renderNotice(); renderFmt(); }));
 });
 function syncPick() { document.querySelectorAll('#logoPick [data-l]').forEach(b => b.classList.toggle('on', b.dataset.l === $('s_logo').value)); }
@@ -515,10 +519,11 @@ const SHORT = {
   'Frottis sanguin + Goutte épaisse + TDR': 'Paludisme : GE + TDR',
 };
 const fmtAge = a => /^\d{1,3}$/.test(a) ? a + ' ans' : a;
-function buildSheet() {
+let PAD_COMMON = false;   // page 2 blank: always the common-exam checklist, never the patient's selection
+function sheetHTML() {
   const v = id => PAD ? '' : val(id);                         // pad: every patient field left blank for handwriting
   const faitDate = () => { const d = v('p_date'); return d ? '<b>' + fdate(d) + '</b>' : '....../....../..........'; };
-  const ids = PAD ? (sel.size ? [...sel] : PADLIST) : [...sel];
+  const ids = PAD ? (sel.size && !PAD_COMMON ? [...sel] : PADLIST) : [...sel];
   const byC = {}; ITEMS.filter(x => ids.includes(x.id)).forEach(x => (byC[x.c] ??= []).push(x));
   const logo = $('s_logo').value;
   let head;
@@ -556,13 +561,22 @@ function buildSheet() {
   const pat = F('Nom et prénom :', v('p_nom'), true) + F('Âge :', fmtAge(v('p_age'))) +
     (CS ? F('N° CIN :', v('p_cin').toUpperCase(), true) + sexe
         : F('N° dossier / IP :', v('p_ip')) + F('Lit :', v('p_lit')) + sexe);
-  $('sheet').innerHTML = `${head}
+  return `${head}
     <div class="sh-title">BON D'EXAMENS PARACLINIQUES${PAD ? '<span class="sh-urgbox"><span class="bx"></span>URGENT</span>' : $('p_urg').checked ? '<span class="sh-urg">URGENT</span>' : ''}</div>
     <div class="sh-pat">${pat}</div>
     <div class="sh-rc"><b>Renseignements cliniques :</b> ${esc(v('p_rc'))}${'<div class="ln"></div>'.repeat(v('p_rc') ? 1 : PAD ? 2 : 3)}</div>
     <div class="sh-list${PAD ? ' pad' : ''}">${list}</div>
     ${v('p_autres') ? `<div class="sh-other"><b>Autres examens :</b>\n${esc(v('p_autres'))}</div>` : PAD ? '<div class="sh-other"><b>Autres examens :</b><div class="ln"></div><div class="ln"></div></div>' : ''}
     <div class="sh-foot"><div class="fait">Fait à ${val('s_lieu') ? '<b>' + esc(val('s_lieu')) + '</b>' : '..............................'}, le ${faitDate()}</div><div class="sig">Cachet et signature du médecin</div></div>`;
+}
+const extraPage = () => !$('s_extra') || $('s_extra').value !== 'off';
+function buildSheet(only1) {
+  let html = `<div class="pg">${sheetHTML()}</div>`;
+  if (!PAD && !only1 && extraPage()) {                          // page 2: empty bon for the next patient / handwriting
+    PAD = PAD_COMMON = true;
+    try { html += `<div class="pg">${sheetHTML()}</div>`; } finally { PAD = PAD_COMMON = false; }
+  }
+  $('sheet').innerHTML = html;
 }
 /* paper format: A5 by default, A4 on demand or automatically when the list doesn't fit one A5 page */
 const PAGE = { a5: { size: 'A5', mv: 8, mh: 9, w: 148, h: 210 }, a4: { size: 'A4', mv: 12, mh: 13, w: 210, h: 297 } };
@@ -574,9 +588,9 @@ function setPage(f) {
   $('sheet').className = f;
 }
 function fits(f) {            // render off-screen at the exact printable width and compare heights (mm → px at 96 dpi)
-  const s = $('sheet'), P = PAGE[f];
+  const s = $('sheet'), P = PAGE[f];   // pages are measured one by one (page 2 is the blank form, it always fits)
   buildSheet(); s.className = f + ' measuring'; s.style.width = (P.w - 2 * P.mh) + 'mm';
-  const ok = s.scrollHeight <= (P.h - 2 * P.mv - 3) * 96 / 25.4;
+  const ok = [...s.querySelectorAll('.pg')].every(pg => pg.scrollHeight <= (P.h - 2 * P.mv - 3) * 96 / 25.4);
   s.className = f; s.style.width = '';
   return ok;
 }
@@ -592,7 +606,7 @@ function doPrint(other) {
 }
 window.addEventListener('beforeprint', () => { if (!printing) { const f = pick(paper()); setPage(f); buildSheet(); } });  // browser menu
 window.addEventListener('afterprint', () => {
-  toast(PAD ? `Bon vierge imprimé en ${(printing || paper()).toUpperCase()}` : `Imprimé en ${(printing || paper()).toUpperCase()} · X = nouvelle demande`);
+  toast(PAD ? `Bon vierge imprimé en ${(printing || paper()).toUpperCase()}` : `Imprimé en ${(printing || paper()).toUpperCase()}${extraPage() ? ' (+ bon vierge en page 2)' : ''} · X = nouvelle demande`);
   printing = null; PAD = false;
 });
 /* blank checklist sheet: header + empty patient fields + boxes to tick by hand (common exams, or the current selection) */

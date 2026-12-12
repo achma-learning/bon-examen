@@ -175,9 +175,13 @@ aside.order h3{margin:10px 0 5px}
    Sizes in mm/pt only, so screen measurement == paper. #sheet.a4 = reference, #sheet.a5 = compact. */
 #sheet{display:none;font:10.5pt/1.3 Arial,Helvetica,sans-serif;color:#000;background:#fff}
 /* the sheet fills the printable height so the cachet sits at the bottom centre (min-height a few mm under the page, to never spill) */
-#sheet.a4{min-height:268mm}
-#sheet.a5{min-height:190mm}
-#sheet.measuring{display:flex;flex-direction:column;min-height:0!important;position:absolute;left:-10000px;top:0;visibility:hidden}
+/* each .pg is one page: flex column filling the printable height (cachet pinned at the bottom), page 2 starts on a new sheet */
+.pg{display:flex;flex-direction:column}
+.pg+.pg{break-before:page;page-break-before:always}
+#sheet.a4 .pg{min-height:268mm}
+#sheet.a5 .pg{min-height:190mm}
+#sheet.measuring{display:block;position:absolute;left:-10000px;top:0;visibility:hidden}
+#sheet.measuring .pg{min-height:0!important}
 .sh-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1.5pt solid #000;padding-bottom:6px}
 .sh-head .adm{display:flex;gap:10px;align-items:center}
 .sh-head .adm img{height:20mm}
@@ -255,7 +259,7 @@ aside.order h3{margin:10px 0 5px}
 @media print{
   body{background:#fff}
   .app,.toast,dialog{display:none!important}
-  #sheet{display:flex;flex-direction:column}
+  #sheet{display:block}
 }
 .actions .btn{padding:7px 10px}
 .actions .fmt{min-width:50px}

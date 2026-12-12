@@ -40,7 +40,7 @@ A typical prenatal visit, without touching the mouse:
 2. Type the name, `Enter`, the age, `Enter`, `F`, `Enter`, the CIN, `Enter`, the clinical notes, `Enter`. You land in the search box.
 3. Press `Alt+1` to add the **Bilan prénatal** (12 exams).
 4. Type `tsh` + `Enter` to add one more. Type `echo obstetricale` + `Enter`: it isn't a lab test, so it goes to "Autres examens".
-5. `Ctrl+Enter` prints on A5. `X` starts the next patient.
+5. `Ctrl+Enter` prints on A5: 2 pages, the patient's bon and an empty bon to fill in by hand for the next one (switch this off in `,` settings). `X` starts the next patient.
 
 Printing tip: put A5 paper in the printer (or a tray set to A5). The page size is set by the tool, so Chrome/Edge pick A5 in the print dialog on their own. `F` switches the default to A4, and `Ctrl+Shift+Enter` prints once in the other format.
 
