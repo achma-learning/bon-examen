@@ -104,7 +104,7 @@ const findItem = (g, l) => ITEMS.find(x => x.g === g && x.label === l);
 const resolve = pairs => pairs.map(([g, l]) => findItem(g, l)).filter(Boolean).map(x => x.id);
 
 /* Centre de santé: common primary-care exams shown first, plus CS-specific bilans */
-const COMMON = CS ? resolve([
+const PADLIST = resolve([
   ['BILAN HEMATOLOGIE', 'Numération formule sanguine'], ['Protéines Plasmatiques', 'CRProtéine'], ['BILAN HEMATOLOGIE', 'Vitesse de sédimentation'],
   ['Glycémies', 'Glycémie à jeûn'], ['Glycémies', 'Glycémie pp'], ['Glycémies', 'HbA1c'],
   ['Urée', 'Urée'], ['Créatinine', 'Créatinine'], ['Bilan Rénal', 'Acide urique'], ['Ionogramme', 'Sodium'], ['Ionogramme', 'Potassium'],
@@ -118,7 +118,8 @@ const COMMON = CS ? resolve([
   ['Anti Streptolysine O (ASLO) qualitatif', 'Anti Streptolysine O (ASLO)'], ['Examen des selles', 'Examen des selles KOP 1'],
   ['BACTÉRIOLOGIE', 'Recherche de BK sur crachats 3 jours de suite'], ['BACTÉRIOLOGIE', 'Genexpert sur crachats'],
   ['Recherche Paludisme', 'Frottis sanguin + Goutte épaisse + TDR'],
-]) : [];
+]);
+const COMMON = CS ? PADLIST : [];
 const RAI = "TESTE DE COMBS INDIRECT / RECHERCHE D'ANTICORPS ANTI-ERYTHROCYTAIRES (DEPISTAGE) RAE/RAI";
 const CS_PRESETS = [
   { name: 'Bilan prénatal (1ʳᵉ consultation)', items: [
@@ -190,6 +191,7 @@ document.querySelector('.app').innerHTML = `
   <nav class="side" aria-label="Bilans et catégories">
     <h3>Bilans types</h3>
     <div id="presets"></div>
+    <button class="btn quiet save" id="bPad" title="Imprimer un bon vierge à cocher à la main (V)">🖨 Bon vierge à cocher <kbd>V</kbd></button>
     <button class="btn quiet save" id="bSave" title="Enregistrer la sélection comme bilan (B)">＋ Enregistrer la sélection <kbd>B</kbd></button>
     <h3>Catégories</h3>
     <div id="catnav"></div>
@@ -286,6 +288,7 @@ document.body.insertAdjacentHTML('beforeend', `
     <span><kbd>U</kbd> · <kbd>F</kbd></span><span>Basculer URGENT · Basculer le format A5 / A4</span>
     <span><kbd>P</kbd> · <kbd>C</kbd> · <kbd>X</kbd></span><span>Imprimer · Copier le texte · Nouvelle demande</span>
     <span><kbd>B</kbd></span><span>Enregistrer la sélection comme bilan personnel</span>
+    <span><kbd>V</kbd></span><span>Imprimer un bon vierge à cocher (examens courants, ou votre sélection si elle n'est pas vide)</span>
     <span><kbd>,</kbd> · <kbd>?</kbd></span><span>En-tête de la feuille · Cette aide</span>
   </div></div>
   <div class="df"><button class="btn pri" value="ok">Fermer <span class="k">Échap</span></button></div>
@@ -450,7 +453,8 @@ function loadDraft() {
 const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 function isDirty() { return sel.size || FIELDS.some(id => $(id).value.trim()) || $('p_autres').value.trim(); }
 function newRequest(force) {
-  if (!force && isDirty()) { let ok = true; try { ok = confirm('Effacer la demande en cours et commencer une nouvelle ?'); } catch (e) {} if (!ok) return; }
+  // already printed exactly as is → no confirmation needed
+  if (!force && isDirty() && snapNow() !== printedSnap) { let ok = true; try { ok = confirm('Effacer la demande en cours et commencer une nouvelle ?'); } catch (e) {} if (!ok) return; }
   snapshot(); sel.clear();
   [...FIELDS, 'p_autres', 'q'].forEach(id => { $(id).value = ''; });
   $('p_date').value = today(); $('p_urg').checked = false; syncUrg();
@@ -497,18 +501,35 @@ if (CS) { $('s_ville').addEventListener('change', applyVille); $('s_ville').addE
 /* ---------- output ---------- */
 const val = id => $(id) ? $(id).value.trim() : '';
 const fdate = d => d ? d.split('-').reverse().join('/') : '';
-const faitDate = () => { const d = val('p_date'); return d ? '<b>' + fdate(d) + '</b>' : '....../....../..................'; };
+let PAD = false;   // true while printing a blank checklist sheet ("bon vierge")
+/* short names for the hand-ticked checklist only (what clinicians write; the lab reads them as is) */
+const SHORT = {
+  'Numération formule sanguine': 'NFS', 'CRProtéine': 'CRP', 'Vitesse de sédimentation': 'VS', 'Glycémie à jeûn': 'Glycémie à jeun',
+  'Glycémie pp': 'Glycémie post-prandiale', 'TRANSAMINASES O (TGO=ASAT)': 'TGO (ASAT)', 'TRANSAMINASES P (TGP=ALAT)': 'TGP (ALAT)',
+  'Cholestérol LDLc': 'Cholestérol LDL', 'TSH us': 'TSH', 'MicroAlbuminurie/Créatininurie (ACR)': 'Microalbuminurie (ACR)',
+  'Examen Cytobactériologique des Urines': 'ECBU', 'Test de Grossesse Urinaire': 'Test de grossesse urinaire', 'B HCG quantitatif': 'β-HCG quantitatif',
+  'GROUPAGE ABO RH1': 'Groupage ABO Rh', 'Ac anti HCV': 'Ac anti-VHC', 'Serologie VIH (1/2)': 'Sérologie VIH', 'TPHA qualitatif': 'TPHA', 'VDRL qualitatif': 'VDRL',
+  'TOXOPLASMOSE (IgG)': 'Toxoplasmose IgG', 'TOXOPLASMOSE (IgM)': 'Toxoplasmose IgM', 'Ac anti virus de la Rubéole IgG': 'Rubéole IgG',
+  'Anti Streptolysine O (ASLO)': 'ASLO', 'Examen des selles KOP 1': 'KOP (parasitologie des selles)',
+  'Recherche de BK sur crachats 3 jours de suite': 'BK crachats × 3 jours', 'Genexpert sur crachats': 'GeneXpert crachats',
+  'Frottis sanguin + Goutte épaisse + TDR': 'Paludisme : GE + TDR',
+};
+const fmtAge = a => /^\d{1,3}$/.test(a) ? a + ' ans' : a;
 function buildSheet() {
-  const logo = $('s_logo').value, byC = groupSel();
+  const v = id => PAD ? '' : val(id);                         // pad: every patient field left blank for handwriting
+  const faitDate = () => { const d = v('p_date'); return d ? '<b>' + fdate(d) + '</b>' : '....../....../..........'; };
+  const ids = PAD ? (sel.size ? [...sel] : PADLIST) : [...sel];
+  const byC = {}; ITEMS.filter(x => ids.includes(x.id)).forEach(x => (byC[x.c] ??= []).push(x));
+  const logo = $('s_logo').value;
   let head;
   if (logo === 'msps' || logo === 'msps_v' || logo === 'embleme') {   // French admin text left, MSPS logo right (N&B), date under the rule
     const r = RG[+($('s_region') || {}).value] || { name: '' };
     const lines = (CS ? [r.name && 'Direction Régionale ' + r.name, val('s_deleg'), val('s_etab')] : [val('s_etab'), val('s_svc')]).filter(Boolean).map(esc);
-    const meta = [`Date : ${faitDate()}`, val('p_heure') && 'Heure de prélèvement : ' + esc(val('p_heure')), !CS && val('p_ip') && 'N° dossier : <b>' + esc(val('p_ip')) + '</b>'].filter(Boolean);
+    const meta = [v('p_heure') && 'Heure de prélèvement : ' + esc(v('p_heure')), !CS && v('p_ip') && 'N° dossier : <b>' + esc(v('p_ip')) + '</b>'].filter(Boolean);
     const cls = { msps: 'h', msps_v: 'v', embleme: 'e' }[logo];
     lines.unshift('Ministère de la Santé et de la Protection Sociale');
     head = `<div class="sh-head sh-msps"><div class="sh-adm2"><b>Royaume du Maroc</b>${lines.map(l => '<br>' + l).join('')}</div><img class="${cls}" src="${LOGO[logo]}" alt="Ministère de la Santé et de la Protection Sociale"></div>
-      <div class="sh-meta sh-date">${meta.join(' · ')}</div>`;
+      ${meta.length ? `<div class="sh-meta sh-date">${meta.join(' · ')}</div>` : ''}`;
   } else if (CS) {
     const r = RG[+$('s_region').value] || RG[0] || { name: '', img: '' };
     const img = logo === 'regional' ? r.img : logo === 'bandeau' ? LOGO.bandeau : logo === 'embleme' ? LOGO.embleme : '';
@@ -518,23 +539,29 @@ function buildSheet() {
       : `<div class="sh-banner"><img src="${img}" alt="" class="${logo === 'regional' ? 'reg' : ''}"><div class="svc">${lines}</div></div><div class="sh-meta" style="margin-top:4px">Date : ${faitDate()}</div>`;
   } else if (logo === 'bandeau') {
     head = `<div class="sh-banner"><img src="${LOGO.bandeau}" alt=""><div class="svc">${esc(val('s_etab'))}${val('s_svc') ? ' — ' + esc(val('s_svc')) : ''}</div></div>
-      <div class="sh-meta" style="margin-top:4px">Date : ${faitDate()}${val('p_heure') ? ' · Prélèvement : ' + esc(val('p_heure')) : ''}</div>`;
+      <div class="sh-meta" style="margin-top:4px">Date : ${faitDate()}${v('p_heure') ? ' · Prélèvement : ' + esc(v('p_heure')) : ''}</div>`;
   } else {
     head = `<div class="sh-head"><div class="adm">${logo === 'embleme' ? `<img src="${LOGO.embleme}" alt="">` : ''}<div><b>Royaume du Maroc</b><br>Ministère de la Santé et de la Protection Sociale<br>${esc(val('s_etab'))}<br>${esc(val('s_svc'))}</div></div>
-      <div class="sh-meta">Date : ${faitDate()}<br>${val('p_heure') ? 'Heure de prélèvement : ' + esc(val('p_heure')) + '<br>' : ''}${val('p_ip') ? 'N° dossier : <b>' + esc(val('p_ip')) + '</b>' : ''}</div></div>`;
+      <div class="sh-meta">Date : ${faitDate()}<br>${v('p_heure') ? 'Heure de prélèvement : ' + esc(v('p_heure')) + '<br>' : ''}${v('p_ip') ? 'N° dossier : <b>' + esc(v('p_ip')) + '</b>' : ''}</div></div>`;
   }
-  const list = Object.entries(byC).map(([c, its]) => {
+  const ck = PAD ? ' class="ck"' : '', li = l => `<li>${PAD ? '<span class="bx"></span>' : ''}${esc(l)}</li>`;
+  const list = PAD ? Object.entries(byC).map(([c, its]) => `<div class="sh-cat"><h4>${esc(c)}</h4><ul class="ck">${its.map(x => li(SHORT[x.label] || x.label)).join('')}</ul></div>`).join('')
+  : Object.entries(byC).map(([c, its]) => {
     const gs = {}; its.forEach(x => (gs[x.g] ??= []).push(x.label));
     return `<div class="sh-cat"><h4>${esc(c)}</h4>` + Object.entries(gs).map(([g, ls]) =>
-      ls.length > 1 ? `<div class="g"><b>${esc(g)}</b></div><ul>${ls.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : `<ul><li>${esc(ls[0])}</li></ul>`).join('') + '</div>';
+      ls.length > 1 ? `<div class="g"><b>${esc(g)}</b></div><ul${ck}>${ls.map(li).join('')}</ul>` : `<ul${ck}>${li(ls[0])}</ul>`).join('') + '</div>';
   }).join('');
+  const F = (label, x, w2) => `<div class="pf${w2 ? ' w2' : ''}"><span>${label}</span>${x ? `<b>${esc(x)}</b>` : '<span class="dots"></span>'}</div>`;
+  const sexe = v('p_sexe') ? F('Sexe :', v('p_sexe')) : '<div class="pf"><span>Sexe :</span><span class="bx"></span>M <span class="bx"></span>F</div>';
+  const pat = F('Nom et prénom :', v('p_nom'), true) + F('Âge :', fmtAge(v('p_age'))) +
+    (CS ? F('N° CIN :', v('p_cin').toUpperCase(), true) + sexe
+        : F('N° dossier / IP :', v('p_ip')) + F('Lit :', v('p_lit')) + sexe);
   $('sheet').innerHTML = `${head}
-    <div class="sh-title">BON D'EXAMENS PARACLINIQUES${$('p_urg').checked ? '<span class="sh-urg">URGENT</span>' : ''}</div>
-    <div class="sh-pat"><span>Nom et prénom : <i>${esc(val('p_nom'))}</i></span><span>Âge : <i>${esc(val('p_age'))}</i></span><span>Sexe : <i>${esc(val('p_sexe'))}</i></span>
-      ${CS ? `<span>N° CIN : <i>${esc(val('p_cin').toUpperCase())}</i></span><span></span><span></span>` : `<span>N° dossier / IP : <i>${esc(val('p_ip'))}</i></span><span>Lit : <i>${esc(val('p_lit'))}</i></span><span></span>`}</div>
-    <div class="sh-rc"><b>Renseignements cliniques :</b> ${esc(val('p_rc'))}${'<div class="ln"></div>'.repeat(val('p_rc') ? 1 : 3)}</div>
-    <div class="sh-list">${list}</div>
-    ${val('p_autres') ? `<div class="sh-other"><b>Autres examens :</b>\n${esc(val('p_autres'))}</div>` : ''}
+    <div class="sh-title">BON D'EXAMENS PARACLINIQUES${PAD ? '<span class="sh-urgbox"><span class="bx"></span>URGENT</span>' : $('p_urg').checked ? '<span class="sh-urg">URGENT</span>' : ''}</div>
+    <div class="sh-pat">${pat}</div>
+    <div class="sh-rc"><b>Renseignements cliniques :</b> ${esc(v('p_rc'))}${'<div class="ln"></div>'.repeat(v('p_rc') ? 1 : PAD ? 2 : 3)}</div>
+    <div class="sh-list${PAD ? ' pad' : ''}">${list}</div>
+    ${v('p_autres') ? `<div class="sh-other"><b>Autres examens :</b>\n${esc(v('p_autres'))}</div>` : PAD ? '<div class="sh-other"><b>Autres examens :</b><div class="ln"></div><div class="ln"></div></div>' : ''}
     <div class="sh-foot"><div class="fait">Fait à ${val('s_lieu') ? '<b>' + esc(val('s_lieu')) + '</b>' : '..............................'}, le ${faitDate()}</div><div class="sig">Cachet et signature du médecin</div></div>`;
 }
 /* paper format: A5 by default, A4 on demand or automatically when the list doesn't fit one A5 page */
@@ -554,16 +581,27 @@ function fits(f) {            // render off-screen at the exact printable width 
   return ok;
 }
 const pick = pref => pref === 'a5' && !fits('a5') ? 'a4' : pref;
-let printing = null;
+let printing = null, printedSnap = null;
+const snapNow = () => JSON.stringify([[...sel], DRAFT_F.map(id => $(id).value), $('p_urg').checked]);
 function doPrint(other) {
   if (!sel.size && !val('p_autres')) { toast('Aucun examen sélectionné'); return; }
   const pref = other ? (paper() === 'a5' ? 'a4' : 'a5') : paper(), f = pick(pref);
-  printing = f; setPage(f); buildSheet();
+  printing = f; setPage(f); buildSheet(); printedSnap = snapNow();
   if (f !== pref) toast('Liste trop longue pour un A5 : impression en A4');
   window.print();
 }
 window.addEventListener('beforeprint', () => { if (!printing) { const f = pick(paper()); setPage(f); buildSheet(); } });  // browser menu
-window.addEventListener('afterprint', () => { toast(`Imprimé en ${(printing || paper()).toUpperCase()} · X = nouvelle demande`); printing = null; });
+window.addEventListener('afterprint', () => {
+  toast(PAD ? `Bon vierge imprimé en ${(printing || paper()).toUpperCase()}` : `Imprimé en ${(printing || paper()).toUpperCase()} · X = nouvelle demande`);
+  printing = null; PAD = false;
+});
+/* blank checklist sheet: header + empty patient fields + boxes to tick by hand (common exams, or the current selection) */
+function printPad() {
+  PAD = true;
+  const f = pick(paper()); printing = f; setPage(f); buildSheet();
+  toast(sel.size ? 'Bon vierge avec votre sélection comme liste à cocher' : 'Bon vierge : examens courants à cocher');
+  window.print();
+}
 let fmtT;
 function renderFmt() {        // live indicator on the format button, debounced (builds the sheet off-screen)
   clearTimeout(fmtT);
@@ -630,7 +668,7 @@ $('catnav').addEventListener('click', e => {
   const t = $(a.dataset.c === 'common' ? 'c-common' : 'c' + a.dataset.c); t && t.scrollIntoView({ block: 'start' });
 });
 $('bPrint').onclick = e => doPrint(e.shiftKey); $('bFmt').onclick = toggleFmt; $('bCopy').onclick = copyText; $('bNew').onclick = () => newRequest();
-$('bSave').onclick = savePreset; $('bSet').onclick = openSettings; $('bHelp').onclick = () => $('dHelp').showModal();
+$('bSave').onclick = savePreset; $('bPad').onclick = printPad; $('bSet').onclick = openSettings; $('bHelp').onclick = () => $('dHelp').showModal();
 $('p_urg').addEventListener('change', () => { syncUrg(); saveDraft(); });
 
 /* ---------- keyboard ---------- */
@@ -666,6 +704,10 @@ FIELDS.forEach((id, i) => {
     const nx = FIELDS[i + 1]; (nx ? $(nx) : q).focus();
     if (!nx) q.select();
   });
+});
+$('p_nom').addEventListener('blur', e => {
+  const t = e.target.value;
+  if (t && t === t.toLowerCase()) { e.target.value = t.replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()); saveDraft(); }
 });
 $('p_sexe').addEventListener('input', e => {
   const v = e.target.value.toUpperCase().replace('H', 'M');
@@ -710,6 +752,7 @@ document.addEventListener('keydown', e => {
     case 'u': e.preventDefault(); $('p_urg').checked = !$('p_urg').checked; syncUrg(); saveDraft(); toast($('p_urg').checked ? 'URGENT activé' : 'URGENT désactivé'); break;
     case 'p': e.preventDefault(); doPrint(); break;
     case 'f': e.preventDefault(); toggleFmt(); break;
+    case 'v': e.preventDefault(); printPad(); break;
     case 'c': e.preventDefault(); copyText(); break;
     case 'x': e.preventDefault(); newRequest(); break;
     case 'b': e.preventDefault(); savePreset(); break;
