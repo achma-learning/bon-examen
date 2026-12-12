@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bon d'examens paracliniques</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+body{display:grid;place-items:center;min-height:100vh;padding:24px}
+.home{width:min(560px,100%)}
+.home h1{font-size:22px;font-weight:650;margin:0 0 4px}
+.home p.sub{color:var(--mut);margin:0 0 22px}
+.opt{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:10px;color:inherit;text-decoration:none}
+.opt:hover,.opt:focus-visible{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-weak);outline:none}
+.opt kbd{font-size:13px;padding:4px 8px}
+.opt .t{flex:1}
+.opt .t b{display:block;font-size:15.5px}
+.opt .t span{color:var(--mut);font-size:13px}
+.opt .last{font-size:11px;font-weight:600;color:var(--acc);background:var(--acc-weak);border-radius:4px;padding:2px 7px;visibility:hidden}
+.opt.is-last .last{visibility:visible}
+.tips{margin-top:22px;font-size:13px;color:var(--mut);display:grid;grid-template-columns:auto 1fr;gap:6px 12px}
+.foot{margin-top:26px;font-size:12px;color:var(--faint)}
+</style>
+</head>
+<body>
+<main class="home">
+  <h1>Bon d'examens paracliniques</h1>
+  <p class="sub">Cochez les examens, imprimez un bon A4 propre. Fonctionne hors ligne, rien n'est envoyé sur Internet.</p>
+
+  <a class="opt" href="centre-de-sante.html" data-k="1">
+    <kbd>1</kbd>
+    <span class="t"><b>Centre de santé</b><span>En-tête Direction Régionale · examens courants · bilan prénatal, HTA, tuberculose</span></span>
+    <span class="last">Dernier utilisé · ↵</span>
+  </a>
+  <a class="opt" href="chu.html" data-k="2">
+    <kbd>2</kbd>
+    <span class="t"><b>CHU / hôpital</b><span>Établissement et service · N° dossier, lit, heure de prélèvement</span></span>
+    <span class="last">Dernier utilisé · ↵</span>
+  </a>
+
+  <div class="tips">
+    <kbd>/</kbd><span>rechercher un examen (nfs, crp, ecbu…), <kbd>↵</kbd> pour le cocher</span>
+    <kbd>Alt 1</kbd><span>ajouter un bilan type en une touche</span>
+    <kbd>Ctrl ↵</kbd><span>imprimer le bon</span>
+    <kbd>?</kbd><span>tous les raccourcis, dans l'outil</span>
+  </div>
+  <p class="foot">Catalogue ERP Esculape · 529 examens · données enregistrées uniquement sur ce poste.</p>
+</main>
+<script>
+(() => {
+  let last = 'centre-de-sante.html';
+  try { last = localStorage.getItem('demexam.last') || last; } catch (e) {}
+  const opts = [...document.querySelectorAll('.opt')];
+  opts.forEach(a => {
+    if (a.getAttribute('href') === last) a.classList.add('is-last');
+    a.addEventListener('click', () => { try { localStorage.setItem('demexam.last', a.getAttribute('href')); } catch (e) {} });
+  });
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const m = /^(?:Digit|Numpad)([12])$/.exec(e.code);           // AZERTY-safe
+    const a = m ? opts[+m[1] - 1] : e.key === 'Enter' && !document.activeElement.closest('.opt') ? opts.find(o => o.classList.contains('is-last')) : null;
+    if (a) { e.preventDefault(); a.click(); }
+  });
+})();
+</script>
+</body>
+</html>
