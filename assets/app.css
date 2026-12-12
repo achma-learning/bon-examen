@@ -204,9 +204,13 @@ aside.order h3{margin:10px 0 5px}
 /* MSPS header: logo left, admin text right */
 .sh-msps{align-items:center}
 .sh-msps>img{height:16mm;width:auto}
+.sh-msps>img.v{height:26mm}
+.sh-msps>img.e{height:18mm}
 .sh-adm2{text-align:right;font-size:9.5pt;line-height:1.35}
 .sh-adm2 .sh-date{margin-top:3px}
 #sheet.a5 .sh-msps>img{height:11mm}
+#sheet.a5 .sh-msps>img.v{height:21mm}
+#sheet.a5 .sh-msps>img.e{height:12mm}
 #sheet.a5 .sh-adm2{font-size:7.5pt}
 
 /* A5 (148 × 210 mm): same layout, ~80 % scale */
@@ -243,3 +247,8 @@ aside.order h3{margin:10px 0 5px}
 .actions .fmt{min-width:50px}
 #bPrint .k{display:none}
 @media (min-width:1600px){#bPrint .k{display:inline-block}}
+.logopick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.logopick button{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;height:104px;padding:8px;border:1.5px solid var(--line2);border-radius:var(--r);background:#fff;cursor:pointer;font-size:12px;color:var(--mut)}
+.logopick button img{max-width:100%;max-height:64px;object-fit:contain}
+.logopick button:hover{border-color:var(--acc-line)}
+.logopick button.on{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-weak);color:var(--acc);font-weight:600}

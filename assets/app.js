@@ -236,10 +236,16 @@ document.body.insertAdjacentHTML('beforeend', `
     <div class="f"><label for="s_paper">Format d'impression par défaut</label><select id="s_paper">
       <option value="a5">A5 (148 × 210 mm) : demi-feuille, recommandé</option>
       <option value="a4">A4 (210 × 297 mm)</option></select></div>
-    <div class="f"><label for="s_logo">Logo de la feuille imprimée</label><select id="s_logo">
-      <option value="msps">Logo MSPS + texte de l'en-tête (N&amp;B), recommandé</option>
+    <div class="f"><label>Logo MSPS (noir et blanc)</label><div class="logopick" id="logoPick">
+      <button type="button" data-l="embleme" title="1 · Emblème seul"><img src="${LOGO.embleme}" alt=""><span>1 · Emblème</span></button>
+      <button type="button" data-l="msps_v" title="2 · Vertical trilingue"><img src="${LOGO.msps_v}" alt=""><span>2 · Vertical</span></button>
+      <button type="button" data-l="msps" title="3 · Horizontal trilingue"><img src="${LOGO.msps}" alt=""><span>3 · Horizontal</span></button>
+    </div></div>
+    <div class="f"><label for="s_logo">Ou un autre en-tête</label><select id="s_logo">
+      <option value="embleme">1 · Emblème MSPS + texte (N&amp;B)</option>
+      <option value="msps_v">2 · Logo MSPS vertical + texte (N&amp;B)</option>
+      <option value="msps">3 · Logo MSPS horizontal + texte (N&amp;B)</option>
       ${CS ? '<option value="regional">Bandeau Direction Régionale avec armoiries (N&amp;B)</option>' : ''}
-      <option value="embleme">Emblème MSPS, discret (N&amp;B)</option>
       <option value="bandeau">Bandeau trilingue MSPS (N&amp;B)</option>
       <option value="none">Aucun logo (texte seul)</option></select></div>
   </div>
@@ -453,6 +459,9 @@ SETS.forEach(id => {
   if (id === 's_paper' && !$(id).value) $(id).value = 'a5';
   ['change', 'input'].forEach(ev => $(id).addEventListener(ev, () => { store.set(id, $(id).value); renderNotice(); renderFmt(); }));
 });
+function syncPick() { document.querySelectorAll('#logoPick [data-l]').forEach(b => b.classList.toggle('on', b.dataset.l === $('s_logo').value)); }
+$('logoPick').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; $('s_logo').value = b.dataset.l; $('s_logo').dispatchEvent(new Event('change')); });
+$('s_logo').addEventListener('change', syncPick); syncPick();
 function openSettings() { $('dSet').showModal(); const f = $(CS ? 's_etab' : 's_etab'); f && f.focus(); }
 
 /* ---------- output ---------- */
@@ -462,11 +471,13 @@ const faitDate = () => { const d = val('p_date'); return d ? '<b>' + fdate(d) + 
 function buildSheet() {
   const logo = $('s_logo').value, byC = groupSel();
   let head;
-  if (logo === 'msps') {        // MSPS logo left, administrative text + date right (no coat of arms)
+  if (logo === 'msps' || logo === 'msps_v' || logo === 'embleme') {   // MSPS logo left (N&B), administrative text + date right, no coat of arms
     const r = RG[+($('s_region') || {}).value] || { name: '' };
     const lines = (CS ? [r.name && 'Direction Régionale ' + r.name, val('s_deleg'), val('s_etab')] : [val('s_etab'), val('s_svc')]).filter(Boolean).map(esc);
     const meta = [`Date : ${faitDate()}`, val('p_heure') && 'Heure de prélèvement : ' + esc(val('p_heure')), !CS && val('p_ip') && 'N° dossier : <b>' + esc(val('p_ip')) + '</b>'].filter(Boolean);
-    head = `<div class="sh-head sh-msps"><img src="${LOGO.msps}" alt="Ministère de la Santé et de la Protection Sociale"><div class="sh-adm2"><b>Royaume du Maroc</b>${lines.map(l => '<br>' + l).join('')}<div class="sh-date">${meta.join('<br>')}</div></div></div>`;
+    const cls = { msps: 'h', msps_v: 'v', embleme: 'e' }[logo];
+    if (logo === 'embleme') lines.unshift('Ministère de la Santé et de la Protection Sociale');   // the bare emblem carries no name
+    head = `<div class="sh-head sh-msps"><img class="${cls}" src="${LOGO[logo]}" alt=""Ministère de la Santé et de la Protection Sociale"><div class="sh-adm2"><b>Royaume du Maroc</b>${lines.map(l => '<br>' + l).join('')}<div class="sh-date">${meta.join('<br>')}</div></div></div>`;
   } else if (CS) {
     const r = RG[+$('s_region').value] || RG[0] || { name: '', img: '' };
     const img = logo === 'regional' ? r.img : logo === 'bandeau' ? LOGO.bandeau : logo === 'embleme' ? LOGO.embleme : '';

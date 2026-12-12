@@ -25,7 +25,7 @@ _Last synced: 2026-12-12 @ f9d597c_
 - `assets/app.js` — the whole app (one IIFE). It injects the UI markup, handles search/ranking, keyboard shortcuts, presets, draft restore, print sheet (`buildSheet`) and text copy (`asText`).
 - `assets/app.css` — UI styles + the `@media print` A4 sheet styles (`.sh-*` classes).
 - `assets/data/catalogue.js` — `CAT` (529 exams: category → group → items, from the ERP Esculape catalogue) and `PRESETS` (bilans types as `[group, label]` pairs).
-- `assets/data/logos.js` — `LOGO.msps` (MSPS horizontal trilingual logo, B&W, **default header**), `LOGO.embleme`, `LOGO.bandeau` (base64 PNG).
+- `assets/data/logos.js` — MSPS logos, all B&W: `LOGO.embleme` (1, emblem alone), `LOGO.msps_v` (2, vertical), `LOGO.msps` (3, horizontal, **default**), plus `LOGO.bandeau` (ministry banner with coat of arms). Picked via the thumbnail picker in settings (`#logoPick` → `s_logo`).
 - `assets/data/regions.js` — `REGIONS` (12 Directions Régionales banners, 2.4 MB base64). Loaded **only** by `centre-de-sante.html`.
 - `docs/preview.png` — real screenshot used in the README.
 - `docs/cim11/` — WHO CIM-11/ICD-11 MMS PDFs (fr, en) + reference guide, CC BY-ND 3.0 IGO. Kept on purpose, not used by the app yet. ~27 MB; don't delete as "unused".
