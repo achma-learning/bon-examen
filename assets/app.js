@@ -269,6 +269,8 @@ document.querySelector('.app').innerHTML = `
   </nav>
   <section class="cat" id="cat" aria-live="polite"></section>
   <aside class="order">
+    <div class="handnote"><b>Patient :</b> nom, âge, CIN, renseignements cliniques et URGENT se remplissent <b>à la main</b> sur le bon imprimé. <a id="hnFull">Saisir au clavier</a></div>
+    <div class="patblk">
     <h3>Patient</h3>
     <div class="grid g3">
       <div class="f"><label for="p_nom">Nom et prénom <kbd>N</kbd></label><input type="text" id="p_nom" autocomplete="off"></div>
@@ -288,6 +290,7 @@ document.querySelector('.app').innerHTML = `
     <div class="f"><label for="p_rc">Renseignements cliniques / diagnostic évoqué <kbd>R</kbd></label><textarea id="p_rc" rows="2" placeholder="Ex. Grossesse 12 SA, fièvre depuis 3 jours…"></textarea>
       <div class="chips" id="rcChips">${RC_CHIPS.map(c => `<button type="button" tabindex="-1" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>
     <label class="urg" id="urgL"><input type="checkbox" id="p_urg"> URGENT <kbd>U</kbd></label>
+    </div>
     <div id="cfgNotice"></div>
     <h3>Examens demandés <span class="count z" id="cnt">0</span></h3>
     <div class="sel" id="sel"></div>
@@ -443,7 +446,7 @@ function render(keepCursor) {
     if (!keepCursor) cur = -1;
   } else {
     /* ranked results */
-    const ps = allPresets().map(p => ({ p, n: norm(p.name) })).filter(o => terms.every(t => o.n.includes(t))).slice(0, 4);
+    const ps = HAND() ? [] : allPresets().map(p => ({ p, n: norm(p.name) })).filter(o => terms.every(t => o.n.includes(t))).slice(0, 4);
     const its = ITEMS.map(x => [x, score(x, terms)]).filter(a => a[1] > 0).sort((a, b) => b[1] - a[1]);
     const LIM = 80;
     ps.forEach(({ p }) => { const r = rows.push({ t: 'preset', p }) - 1;
@@ -487,6 +490,7 @@ function clearQuery() { $('q').value = ''; render(); }
 
 /* ---------- views: simple (common exams only) · assisted (bilans types, step by step) · full catalogue ---------- */
 const VIEWS = ['simple', 'assist', 'full'];
+const HAND = () => VIEW === 'simple';      // simple view: exams only, patient data handwritten, no bilans types
 let VIEW = VIEWS.includes(store.get('view', '')) ? store.get('view', '') : 'assist';
 /* simple list: the centre-de-santé common exams, or (CHU) the exams that appear most in the bilans types */
 const SIMPLE = COMMON.length ? COMMON
@@ -522,8 +526,9 @@ function setView(v, quiet) {
   document.body.classList.remove(...VIEWS.map(x => 'v-' + x)); document.body.classList.add('v-' + v);
   document.querySelectorAll('#views [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   if (qv()) clearQuery(); else render();
+  renderSel(); renderBar(); renderFmt();
   $('cat').scrollTop = 0;
-  if (!quiet) toast({ simple: 'Affichage simple : examens courants', assist: 'Affichage assisté : bilans types', full: 'Affichage complet : tout le catalogue' }[v]);
+  if (!quiet) toast({ simple: 'Affichage simple : examens seulement, patient à la main', assist: 'Affichage assisté : bilans types', full: 'Affichage complet : tout le catalogue' }[v]);
 }
 const cycleView = () => setView(VIEWS[(VIEWS.indexOf(VIEW) + 1) % VIEWS.length]);
 
@@ -545,6 +550,7 @@ function renderSel() {
   $('cnt').textContent = sel.size; $('cnt').classList.toggle('z', !sel.size);
   $('sel').innerHTML = sel.size
     ? Object.entries(groupSel()).map(([c, its]) => `<div class="sg">${esc(c)}</div>` + its.map(x => `<div class="si"><span>${esc(x.label)}</span><button data-rm="${x.id}" title="Retirer" aria-label="Retirer ${esc(x.label)}">✕</button></div>`).join('')).join('')
+    : HAND() ? `<div class="ph">Cochez les examens à gauche, ou tapez <kbd>/</kbd> puis le nom d'un examen.</div>`
     : `<div class="ph">Tapez <kbd>/</kbd> puis le nom d'un examen, ou choisissez un bilan type (<kbd>Alt 1</kbd>…).</div>`;
 }
 function renderNotice() {
@@ -557,6 +563,7 @@ function renderBar() {
   const S = (k, t) => `<span>${k} ${t}</span>`;
   $('bar').innerHTML = (inSearch
     ? S('<kbd>↑</kbd><kbd>↓</kbd>', 'naviguer') + S('<kbd>↵</kbd>', 'cocher') + S('<kbd>⇧↵</kbd>', 'cocher et continuer') + S('<kbd>⌫</kbd>', 'retirer le dernier') + S('<kbd>Échap</kbd>', 'effacer')
+    : HAND() ? S('<kbd>/</kbd>', 'rechercher un examen') + S('<kbd>A</kbd>', 'autres examens') + S('<kbd>Ctrl ↵</kbd>', 'imprimer') + S('<kbd>F</kbd>', 'A5/A4') + S('<kbd>X</kbd>', 'nouveau') + S('<kbd>M</kbd>', 'affichage')
     : S('<kbd>/</kbd>', 'rechercher') + S('<kbd>N</kbd>', 'patient') + S('<kbd>1</kbd>–<kbd>9</kbd>', 'bilans types') + S('<kbd>U</kbd>', 'urgent') + S('<kbd>Ctrl ↵</kbd>', 'imprimer') + S('<kbd>F</kbd>', 'A5/A4') + S('<kbd>X</kbd>', 'nouveau') + S('<kbd>M</kbd>', 'affichage'))
     + `<span class="sp">${S('<kbd>?</kbd>', 'tous les raccourcis')}</span>`;
 }
@@ -599,7 +606,7 @@ function confirmPreset() {
   if (p.rc && on('rc') && !norm(val('p_rc')).includes(norm(p.rc))) $('p_rc').value = [val('p_rc'), p.rc].filter(Boolean).join(', ');
   curPreset = null; saveDraft(); renderFmt(); syncChips(); refresh();
 }
-function applyPreset(i) { const p = allPresets()[i]; if (p) applyPresetObj(p); }
+function applyPreset(i) { if (HAND()) return; const p = allPresets()[i]; if (p) applyPresetObj(p); }
 function savePreset() {
   if (!sel.size) { toast('Sélection vide : cochez d\'abord des examens'); return; }
   let name = '';
@@ -629,7 +636,7 @@ function newRequest(force) {
   snapshot(); sel.clear();
   [...FIELDS, 'p_autres', 'q'].forEach(id => { $(id).value = ''; });
   $('p_date').value = today(); $('p_urg').checked = false; syncUrg();
-  refresh(); renderSel(); store.del('draft'); $('p_nom').focus(); toast('Nouvelle demande');
+  refresh(); renderSel(); store.del('draft'); (HAND() ? q : $('p_nom')).focus(); toast('Nouvelle demande');
 }
 const syncUrg = () => $('urgL').classList.toggle('on', $('p_urg').checked);
 
@@ -689,7 +696,7 @@ const SHORT = {
 const fmtAge = a => /^\d{1,3}$/.test(a) ? a + ' ans' : a;
 let PAD_COMMON = false;   // page 2 blank: always the common-exam checklist, never the patient's selection
 function sheetHTML() {
-  const v = id => PAD ? '' : val(id);                         // pad: every patient field left blank for handwriting
+  const v = id => PAD ? '' : HAND() && id !== 'p_autres' ? (id === 'p_date' ? today() : '') : val(id);   // pad / simple view: patient fields left blank for handwriting
   const faitDate = () => { const d = v('p_date'); return d ? '<b>' + fdate(d) + '</b>' : '....../....../..........'; };
   const ids = PAD ? (sel.size && !PAD_COMMON ? [...sel] : PADLIST) : [...sel];
   const byC = {}; ITEMS.filter(x => ids.includes(x.id)).forEach(x => (byC[x.c] ??= []).push(x));
@@ -732,7 +739,7 @@ function sheetHTML() {
     (CS ? F('N° CIN :', v('p_cin').toUpperCase(), true) + sexe
         : F('N° dossier / IP :', v('p_ip')) + F('Lit :', v('p_lit')) + sexe);
   return `${head}
-    <div class="sh-title">BON D'EXAMENS PARACLINIQUES${PAD ? '<span class="sh-urgbox"><span class="bx"></span>URGENT</span>' : $('p_urg').checked ? '<span class="sh-urg">URGENT</span>' : ''}</div>
+    <div class="sh-title">BON D'EXAMENS PARACLINIQUES${PAD || HAND() ? '<span class="sh-urgbox"><span class="bx"></span>URGENT</span>' : $('p_urg').checked ? '<span class="sh-urg">URGENT</span>' : ''}</div>
     <div class="sh-pat">${pat}</div>
     <div class="sh-rc"><b>Renseignements cliniques :</b> ${esc(v('p_rc'))}${'<div class="ln"></div>'.repeat(v('p_rc') ? 1 : PAD ? 2 : 3)}</div>
     <div class="sh-list${PAD ? ' pad' : ''}">${list}</div>
@@ -848,6 +855,9 @@ function toggleFmt() { const v = paper() === 'a5' ? 'a4' : 'a5'; $('s_paper').va
 
 function asText() {
   const L = [];
+  if (HAND()) { const L2 = []; Object.entries(groupSel()).forEach(([c, its]) => { L2.push(c.toUpperCase() + ' :'); its.forEach(x => L2.push('- ' + x.label)); L2.push(''); });
+    if (val('p_autres')) L2.push('AUTRES :\n' + val('p_autres'));
+    return ("BON D'EXAMENS PARACLINIQUES\n\n" + L2.join('\n')).trim(); }
   L.push(`BON D'EXAMENS PARACLINIQUES${$('p_urg').checked ? ' — URGENT' : ''}`);
   L.push(`Date : ${fdate(val('p_date'))}${val('p_heure') ? ' — prélèvement ' + val('p_heure') : ''}`);
   if (val('p_nom')) L.push(`Patient : ${val('p_nom')}${val('p_age') ? ', ' + val('p_age') + (/^\d+$/.test(val('p_age')) ? ' ans' : '') : ''}${val('p_sexe') ? ', ' + val('p_sexe') : ''}`);
@@ -900,6 +910,7 @@ $('catnav').addEventListener('click', e => {
   const t = $(a.dataset.c === 'common' ? 'c-common' : 'c' + a.dataset.c); t && t.scrollIntoView({ block: 'start' });
 });
 $('bPrint').onclick = e => doPrint(e.shiftKey); $('bFmt').onclick = toggleFmt; $('bCopy').onclick = copyText; $('bNew').onclick = () => newRequest();
+$('hnFull').onclick = () => setView('assist');
 $('views').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) setView(b.dataset.v); });
 $('bSave').onclick = savePreset; $('bPad').onclick = printPad; $('bSet').onclick = openSettings; $('bHelp').onclick = () => $('dHelp').showModal();
 $('p_urg').addEventListener('change', () => { syncUrg(); saveDraft(); });
@@ -976,6 +987,7 @@ document.addEventListener('keydown', e => {
   if (mod || e.altKey) return;
   if (digit(e) && !e.shiftKey) { e.preventDefault(); applyPreset(digit(e) - 1); return; }
   const go = id => { e.preventDefault(); $(id).focus(); if ($(id).select) $(id).select(); };
+  if (HAND() && 'nrdu'.includes(k.toLowerCase()) && k.length === 1) { e.preventDefault(); toast('Affichage simple : le patient se remplit à la main (M pour changer)'); return; }
   switch (k.toLowerCase()) {
     case '/': case 's': e.preventDefault(); focusSearch(); break;
     case 'n': go('p_nom'); break;
@@ -1008,5 +1020,5 @@ const restored = loadDraft();
 if (!$('p_date').value) $('p_date').value = today();
 setView(VIEW, true); setPage(paper()); syncChips(); syncUrg(); renderPresets(); refresh(); renderNotice(); renderBar();
 if (restored) { toast('Demande en cours restaurée · X pour recommencer'); focusSearch(); }
-else $('p_nom').focus();
+else (HAND() ? q : $('p_nom')).focus();
 })();

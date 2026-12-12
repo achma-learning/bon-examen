@@ -35,7 +35,7 @@ Then go to http://localhost:8000. Any static host (GitHub Pages, a USB stick) wo
 ## Usage
 
 Three views, switched with the buttons at the top or `M`:
-- **Simple**: only the common exams, to tick.
+- **Simple**: only the exams, to tick. No bilans types, no patient fields: name, age, CIN, clinical notes and URGENT are written by hand on the printed bon.
 - **Assisté** (default): the bilans types as cards, in 3 steps (patient → bilan type → print). The RecoMédicales bilans ask for the context (HTA, treatment…) before adding.
 - **Complet**: the whole catalogue (529 exams) with categories.
 
