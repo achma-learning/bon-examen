@@ -183,6 +183,18 @@ const RECO = [
       { when: 'LDL > 2 g/L', show: 'avis spécialisé (hypercholestérolémie familiale ?)', text: 'Avis spécialisé : suspicion d\'hypercholestérolémie familiale' },
     ],
     rc: 'Dyslipidémie' },
+  { name: 'Diabète type 1 : suivi',
+    src: 'https://recomedicales.fr/recommandations/diabete-type-1/',
+    note: "HbA1c tous les 3 à 12 mois. Créatininémie + RAC annuels. Bilan lipidique selon les antécédents et comorbidités. ASAT, ALAT, TSH, vitamine B12 et maladie cœliaque : initialement, puis personnalisé. Maladie cœliaque : Ac anti-transglutaminase IgA + IgA totales (un déficit en IgA fausse le test).",
+    items: [['Glycémies', 'HbA1c'], ['Créatinine', 'Créatinine'], ['Protéines Urinaires', 'MicroAlbuminurie/Créatininurie (ACR)']],
+    opt: [
+      { when: 'antécédents ou comorbidités', show: 'bilan lipidique', items: [['Bilan Lipidique', 'Cholestérol total'], ['Bilan Lipidique', 'Triglycérides'], ['Bilan Lipidique', 'Cholestérol HDL'], ['Bilan Lipidique', 'Cholestérol LDLc']] },
+      { when: 'IEC / ARA2 ou diurétique', show: 'ionogramme', items: [['Ionogramme', 'Sodium'], ['Ionogramme', 'Potassium'], ['Ionogramme', 'Chlorures'], ['Ionogramme', 'Bicarbonate']] },
+      { when: 'bilan initial (puis personnalisé)', show: 'ASAT, ALAT, TSH, vitamine B12, maladie cœliaque (Ac anti-transglutaminase IgA + IgA totales)',
+        items: [['Bilan Hépatique', 'TRANSAMINASES O (TGO=ASAT)'], ['Bilan Hépatique', 'TRANSAMINASES P (TGP=ALAT)'], ['Thyroïde', 'TSH us'], ['Anémie', 'Vitamine B 12'],
+          ['Annalyses Immunologiques par technique ELISA', 'Anticorps anti-transglutaminase IgA'], ['Immunoglobulines', 'IgA totales']] },
+    ],
+    rc: 'Diabète de type 1' },
 ];
 const order = CS ? ['Diabète type 2 : bilan annuel', 'Dyslipidémie : bilan', 'Bilan thyroïdien', 'Bilan d\'anémie', 'Bilan inflammatoire / infectieux', 'Sérologies virales (VHB, VHC, VIH, syphilis)', 'Bilan rénal', 'Bilan hépatique complet'] : [];
 const BASE = PRESETS.map(p => RECO.find(r => r.replaces === p.name) || p).sort((a, b) => {
@@ -643,7 +655,9 @@ function sheetHTML() {
   const list = PAD ? Object.entries(byC).map(([c, its]) => `<div class="sh-cat"><h4>${esc(c)}</h4><ul class="ck">${its.map(x => li(SHORT[x.label] || x.label)).join('')}</ul></div>`).join('')
   : Object.entries(byC).map(([c, its]) => {
     const gs = {}; its.forEach(x => (gs[x.g] ??= []).push(x.label));
-    return `<div class="sh-cat"><h4>${esc(c)}</h4>` + Object.entries(gs).map(([g, ls]) =>
+    /* single exams first: a lone item printed after a group heading would read as part of that group */
+    const ge = Object.entries(gs).sort((a, b) => (a[1].length > 1) - (b[1].length > 1));
+    return `<div class="sh-cat"><h4>${esc(c)}</h4>` + ge.map(([g, ls]) =>
       ls.length > 1 ? `<div class="g"><b>${esc(g)}</b></div><ul${ck}>${ls.map(li).join('')}</ul>` : `<ul${ck}>${li(ls[0])}</ul>`).join('') + '</div>';
   }).join('');
   const F = (label, x, w2) => `<div class="pf${w2 ? ' w2' : ''}"><span>${label}</span>${x ? `<b>${esc(x)}</b>` : '<span class="dots"></span>'}</div>`;
