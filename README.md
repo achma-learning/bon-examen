@@ -46,7 +46,7 @@ Printing tip: put A5 paper in the printer (or a tray set to A5). The page size i
 
 Handy keys: `/` search · `↑↓` move · `Shift+Enter` add and keep searching · `Backspace` (empty search) removes the last exam · `Ctrl+Z` undo · `U` urgent · `,` header settings · `?` every shortcut.
 
-The first time, press `,` to fill in your region, delegation and centre. The doctor's name isn't printed: your stamp (*cachet*) in the signature box covers it. It's saved on that computer, along with your own bilans (`B` saves the current selection). If the page is closed by accident, the request in progress comes back.
+The first time, press `,` and type your centre's **city**: the région, the délégation (préfecture/province) and "Fait à" fill themselves in. If your town isn't in the list, fill those two fields in by hand just below. Then type the centre's name. The doctor's name isn't printed: your stamp (*cachet*) in the signature box covers it. It's saved on that computer, along with your own bilans (`B` saves the current selection). If the page is closed by accident, the request in progress comes back.
 
 ## Why I built this
 

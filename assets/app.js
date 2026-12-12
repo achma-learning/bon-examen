@@ -167,6 +167,10 @@ function undoLast() {
 }
 
 /* ---------- markup ---------- */
+const RC_CHIPS = CS ? ['Grossesse', 'Diabète', 'HTA', 'Fièvre', 'Bilan systématique', 'Contrôle', 'Sous AVK', 'Insuffisance rénale']
+  : ["Bilan d'entrée", 'Préopératoire', 'Fièvre', 'Contrôle', 'Diabète', 'HTA', 'Sous anticoagulant'];
+const VILLES = typeof TERR === 'undefined' ? [] : TERR.flatMap(([r, desig, vs]) => vs.map(ville => ({ ville, desig, r, n: norm(ville) })))
+  .sort((a, b) => a.ville.localeCompare(b.ville, 'fr'));
 const FIELDS = CS ? ['p_nom', 'p_age', 'p_sexe', 'p_cin', 'p_rc'] : ['p_nom', 'p_age', 'p_sexe', 'p_ip', 'p_lit', 'p_heure', 'p_rc'];
 const other = CS ? { href: 'chu.html', name: 'CHU / hôpital' } : { href: 'centre-de-sante.html', name: 'Centre de santé' };
 document.querySelector('.app').innerHTML = `
@@ -208,7 +212,8 @@ document.querySelector('.app').innerHTML = `
       <div class="f"><label for="p_date">Date <kbd>D</kbd></label><input type="date" id="p_date"></div>
       <div class="f"><label for="p_heure">Heure de prélèvement</label><input type="text" id="p_heure" placeholder="hh:mm" autocomplete="off"></div>
     </div>`}
-    <div class="f"><label for="p_rc">Renseignements cliniques / diagnostic évoqué <kbd>R</kbd></label><textarea id="p_rc" rows="2"></textarea></div>
+    <div class="f"><label for="p_rc">Renseignements cliniques / diagnostic évoqué <kbd>R</kbd></label><textarea id="p_rc" rows="2" placeholder="Ex. Grossesse 12 SA, fièvre depuis 3 jours…"></textarea>
+      <div class="chips" id="rcChips">${RC_CHIPS.map(c => `<button type="button" tabindex="-1" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>
     <label class="urg" id="urgL"><input type="checkbox" id="p_urg"> URGENT <kbd>U</kbd></label>
     <div id="cfgNotice"></div>
     <h3>Examens demandés <span class="count z" id="cnt">0</span></h3>
@@ -228,8 +233,13 @@ document.body.insertAdjacentHTML('beforeend', `
 <dialog id="dSet"><form method="dialog">
   <div class="dh"><b>En-tête de la feuille imprimée</b><button class="btn quiet" value="x" aria-label="Fermer">✕</button></div>
   <div class="db">
-    ${CS ? `<div class="f"><label for="s_region">Région</label><select id="s_region">${RG.map((r, i) => `<option value="${i}">${esc(r.name)}</option>`).join('')}</select></div>
-    <div class="f"><label for="s_deleg">Délégation (préfecture / province)</label><input type="text" id="s_deleg" placeholder="Délégation de la Santé de …"></div>` : ''}
+    ${CS ? `<div class="f"><label for="s_ville">Ville du centre de santé</label><input type="text" id="s_ville" list="villes" autocomplete="off" placeholder="Tapez la ville… (ex. El Kelaâ des Sraghna)">
+      <datalist id="villes">${VILLES.map(v => `<option value="${esc(v.ville)}">${esc(v.desig)}</option>`).join('')}</datalist>
+      <div class="vhint" id="villeHint"></div></div>
+    <details class="manual" id="manual"><summary>Région et délégation : vérifier ou saisir à la main</summary>
+      <div class="f"><label for="s_region">Région</label><select id="s_region">${RG.map((r, i) => `<option value="${i}">${esc(r.name)}</option>`).join('')}</select></div>
+      <div class="f"><label for="s_deleg">Délégation (préfecture / province)</label><input type="text" id="s_deleg" placeholder="Délégation du Ministère de la Santé et de la Protection Sociale à la Province de …"></div>
+    </details>` : ''}
     <div class="f"><label for="s_etab">${CS ? 'Centre de santé' : 'Établissement'}</label><input type="text" id="s_etab" placeholder="${CS ? 'Centre de santé …' : 'CHU Mohammed VI – Marrakech'}"></div>
     ${CS ? '' : '<div class="f"><label for="s_svc">Service</label><input type="text" id="s_svc" placeholder="Service de …"></div>'}
     <div class="f"><label for="s_lieu">Fait à (lieu)</label><input type="text" id="s_lieu" placeholder="vide = pointillés"></div>
@@ -396,7 +406,7 @@ function renderSel() {
 }
 function renderNotice() {
   const need = !store.get('s_etab', '');
-  $('cfgNotice').innerHTML = need ? `<div class="notice">En-tête non configuré. <a id="cfgLink">Renseigner ${CS ? 'le centre de santé' : "l'établissement"} </a> (<kbd>,</kbd>) — une seule fois sur ce poste.</div>` : '';
+  $('cfgNotice').innerHTML = need ? `<div class="notice">En-tête non configuré. <a id="cfgLink">Renseigner ${CS ? 'la ville et le centre de santé' : "l'établissement"}</a> (<kbd>,</kbd>) — une seule fois sur ce poste.</div>` : '';
   const l = $('cfgLink'); if (l) l.onclick = openSettings;
 }
 function renderBar() {
@@ -450,7 +460,7 @@ const syncUrg = () => $('urgL').classList.toggle('on', $('p_urg').checked);
 
 /* ---------- settings ---------- */
 if (store.get('logo_v', 0) < 2) { store.set('s_logo', 'msps'); store.set('logo_v', 2); }   // one-time switch to the MSPS logo (user request)
-const SETS = ['s_region', 's_deleg', 's_etab', 's_svc', 's_lieu', 's_logo', 's_paper'].filter(id => $(id));
+const SETS = ['s_ville', 's_region', 's_deleg', 's_etab', 's_svc', 's_lieu', 's_logo', 's_paper'].filter(id => $(id));
 SETS.forEach(id => {
   const v = store.get(id, null);
   if (v !== null) $(id).value = v;
@@ -462,7 +472,27 @@ SETS.forEach(id => {
 function syncPick() { document.querySelectorAll('#logoPick [data-l]').forEach(b => b.classList.toggle('on', b.dataset.l === $('s_logo').value)); }
 $('logoPick').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; $('s_logo').value = b.dataset.l; $('s_logo').dispatchEvent(new Event('change')); });
 $('s_logo').addEventListener('change', syncPick); syncPick();
-function openSettings() { $('dSet').showModal(); const f = $(CS ? 's_etab' : 's_etab'); f && f.focus(); }
+function openSettings() { $('dSet').showModal(); const f = $(CS && !val('s_ville') ? 's_ville' : 's_etab'); f && f.focus(); }
+
+/* city → région + délégation + "Fait à" (CS). Unknown city: open the manual section, nothing is blocked. */
+function villeInfo(final) {
+  const v = norm($('s_ville').value.trim()), m = VILLES.find(x => x.n === v);   // val() isn't defined yet at startup
+  if (!$('villeHint')) return;
+  if (!v) { $('villeHint').textContent = ''; return; }
+  $('villeHint').innerHTML = m ? `✓ ${esc(m.desig)} · Région ${esc(RG[m.r] ? RG[m.r].name : '')}`
+    : '<span class="warn">Ville non trouvée dans la liste : complétez la région et la délégation à la main ci-dessous.</span>';
+  if (!m && final) $('manual').open = true;   // only once the user leaves the field
+  return m;
+}
+function applyVille() {
+  const m = villeInfo(true); if (!m) return;
+  const put = (id, v) => { $(id).value = v; store.set(id, v); };
+  put('s_ville', m.ville); put('s_region', String(m.r));
+  put('s_deleg', 'Délégation du Ministère de la Santé et de la Protection Sociale à la ' + m.desig);
+  put('s_lieu', m.ville);
+  renderNotice();
+}
+if (CS) { $('s_ville').addEventListener('change', applyVille); $('s_ville').addEventListener('input', () => { const m = villeInfo(); if (m) applyVille(); }); villeInfo(); }
 
 /* ---------- output ---------- */
 const val = id => $(id) ? $(id).value.trim() : '';
@@ -471,13 +501,14 @@ const faitDate = () => { const d = val('p_date'); return d ? '<b>' + fdate(d) + 
 function buildSheet() {
   const logo = $('s_logo').value, byC = groupSel();
   let head;
-  if (logo === 'msps' || logo === 'msps_v' || logo === 'embleme') {   // MSPS logo left (N&B), administrative text + date right, no coat of arms
+  if (logo === 'msps' || logo === 'msps_v' || logo === 'embleme') {   // French admin text left, MSPS logo right (N&B), date under the rule
     const r = RG[+($('s_region') || {}).value] || { name: '' };
     const lines = (CS ? [r.name && 'Direction Régionale ' + r.name, val('s_deleg'), val('s_etab')] : [val('s_etab'), val('s_svc')]).filter(Boolean).map(esc);
     const meta = [`Date : ${faitDate()}`, val('p_heure') && 'Heure de prélèvement : ' + esc(val('p_heure')), !CS && val('p_ip') && 'N° dossier : <b>' + esc(val('p_ip')) + '</b>'].filter(Boolean);
     const cls = { msps: 'h', msps_v: 'v', embleme: 'e' }[logo];
-    if (logo === 'embleme') lines.unshift('Ministère de la Santé et de la Protection Sociale');   // the bare emblem carries no name
-    head = `<div class="sh-head sh-msps"><img class="${cls}" src="${LOGO[logo]}" alt=""Ministère de la Santé et de la Protection Sociale"><div class="sh-adm2"><b>Royaume du Maroc</b>${lines.map(l => '<br>' + l).join('')}<div class="sh-date">${meta.join('<br>')}</div></div></div>`;
+    lines.unshift('Ministère de la Santé et de la Protection Sociale');
+    head = `<div class="sh-head sh-msps"><div class="sh-adm2"><b>Royaume du Maroc</b>${lines.map(l => '<br>' + l).join('')}</div><img class="${cls}" src="${LOGO[logo]}" alt="Ministère de la Santé et de la Protection Sociale"></div>
+      <div class="sh-meta sh-date">${meta.join(' · ')}</div>`;
   } else if (CS) {
     const r = RG[+$('s_region').value] || RG[0] || { name: '', img: '' };
     const img = logo === 'regional' ? r.img : logo === 'bandeau' ? LOGO.bandeau : logo === 'embleme' ? LOGO.embleme : '';
@@ -501,10 +532,10 @@ function buildSheet() {
     <div class="sh-title">BON D'EXAMENS PARACLINIQUES${$('p_urg').checked ? '<span class="sh-urg">URGENT</span>' : ''}</div>
     <div class="sh-pat"><span>Nom et prénom : <i>${esc(val('p_nom'))}</i></span><span>Âge : <i>${esc(val('p_age'))}</i></span><span>Sexe : <i>${esc(val('p_sexe'))}</i></span>
       ${CS ? `<span>N° CIN : <i>${esc(val('p_cin').toUpperCase())}</i></span><span></span><span></span>` : `<span>N° dossier / IP : <i>${esc(val('p_ip'))}</i></span><span>Lit : <i>${esc(val('p_lit'))}</i></span><span></span>`}</div>
-    <div class="sh-rc"><b>Renseignements cliniques :</b> ${esc(val('p_rc'))}</div>
+    <div class="sh-rc"><b>Renseignements cliniques :</b> ${esc(val('p_rc'))}${'<div class="ln"></div>'.repeat(val('p_rc') ? 1 : 3)}</div>
     <div class="sh-list">${list}</div>
     ${val('p_autres') ? `<div class="sh-other"><b>Autres examens :</b>\n${esc(val('p_autres'))}</div>` : ''}
-    <div class="sh-foot"><div class="fait"><p>Fait à : ${val('s_lieu') ? '<b>' + esc(val('s_lieu')) + '</b>' : '..................................'}</p><p>le ${faitDate()}</p></div><div class="sig">Cachet et signature</div></div>`;
+    <div class="sh-foot"><div class="fait">Fait à ${val('s_lieu') ? '<b>' + esc(val('s_lieu')) + '</b>' : '..............................'}, le ${faitDate()}</div><div class="sig">Cachet et signature du médecin</div></div>`;
 }
 /* paper format: A5 by default, A4 on demand or automatically when the list doesn't fit one A5 page */
 const PAGE = { a5: { size: 'A5', mv: 8, mh: 9, w: 148, h: 210 }, a4: { size: 'A4', mv: 12, mh: 13, w: 210, h: 297 } };
@@ -640,7 +671,18 @@ $('p_sexe').addEventListener('input', e => {
   const v = e.target.value.toUpperCase().replace('H', 'M');
   e.target.value = /^[MF]$/.test(v) ? v : '';
 });
-document.querySelector('aside.order').addEventListener('input', () => { saveDraft(); renderFmt(); });
+document.querySelector('aside.order').addEventListener('input', () => { saveDraft(); renderFmt(); syncChips(); });
+/* RC chips: click adds the phrase (", " separated), click again removes it */
+const rcParts = () => val('p_rc').split(/\s*[,;]\s*/).filter(Boolean);
+function syncChips() { const ps = rcParts().map(norm); document.querySelectorAll('#rcChips [data-c]').forEach(b => b.classList.toggle('on', ps.some(x => x.startsWith(norm(b.dataset.c))))); }
+$('rcChips').addEventListener('mousedown', e => e.preventDefault());
+$('rcChips').addEventListener('click', e => {
+  const b = e.target.closest('[data-c]'); if (!b) return;
+  const c = b.dataset.c, ps = rcParts(), i = ps.findIndex(x => norm(x).startsWith(norm(c)));
+  if (i >= 0) ps.splice(i, 1); else ps.push(c);
+  $('p_rc').value = ps.join(', '); saveDraft(); renderFmt(); syncChips();
+  if (i < 0 && c === 'Grossesse') { $('p_rc').focus(); $('p_rc').setSelectionRange($('p_rc').value.length, $('p_rc').value.length); toast('Précisez le terme (ex. 12 SA)'); }
+});
 
 const isField = el => el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable ||
   (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit'].includes(el.type)));
@@ -681,7 +723,7 @@ document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () 
 $('p_date').value = today();
 const restored = loadDraft();
 if (!$('p_date').value) $('p_date').value = today();
-setPage(paper()); syncUrg(); renderPresets(); refresh(); renderNotice(); renderBar();
+setPage(paper()); syncChips(); syncUrg(); renderPresets(); refresh(); renderNotice(); renderBar();
 if (restored) { toast('Demande en cours restaurée · X pour recommencer'); focusSearch(); }
 else $('p_nom').focus();
 })();
