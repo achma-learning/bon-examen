@@ -178,7 +178,7 @@ document.querySelector('.app').innerHTML = `
     <span class="hint"><kbd>/</kbd> <kbd>Ctrl K</kbd></span>
   </div>
   <div class="tools">
-    <button class="btn quiet" id="bSet" title="En-tête et prescripteur ( , )">⚙ <span class="lbl">En-tête</span></button>
+    <button class="btn quiet" id="bSet" title="En-tête de la feuille ( , )">⚙ <span class="lbl">En-tête</span></button>
     <button class="btn quiet" id="bHelp" title="Raccourcis clavier ( ? )">⌨ <span class="lbl">Raccourcis</span></button>
   </div>
 </header>
@@ -226,21 +226,19 @@ document.querySelector('.app').innerHTML = `
 
 document.body.insertAdjacentHTML('beforeend', `
 <dialog id="dSet"><form method="dialog">
-  <div class="dh"><b>En-tête et prescripteur</b><button class="btn quiet" value="x" aria-label="Fermer">✕</button></div>
+  <div class="dh"><b>En-tête de la feuille imprimée</b><button class="btn quiet" value="x" aria-label="Fermer">✕</button></div>
   <div class="db">
     ${CS ? `<div class="f"><label for="s_region">Région</label><select id="s_region">${RG.map((r, i) => `<option value="${i}">${esc(r.name)}</option>`).join('')}</select></div>
     <div class="f"><label for="s_deleg">Délégation (préfecture / province)</label><input type="text" id="s_deleg" placeholder="Délégation de la Santé de …"></div>` : ''}
     <div class="f"><label for="s_etab">${CS ? 'Centre de santé' : 'Établissement'}</label><input type="text" id="s_etab" placeholder="${CS ? 'Centre de santé …' : 'CHU Mohammed VI – Marrakech'}"></div>
     ${CS ? '' : '<div class="f"><label for="s_svc">Service</label><input type="text" id="s_svc" placeholder="Service de …"></div>'}
-    <div class="grid">
-      <div class="f"><label for="s_lieu">Fait à (lieu)</label><input type="text" id="s_lieu" placeholder="vide = pointillés"></div>
-      <div class="f"><label for="s_med">Médecin prescripteur</label><input type="text" id="s_med" placeholder="Dr …"></div>
-    </div>
+    <div class="f"><label for="s_lieu">Fait à (lieu)</label><input type="text" id="s_lieu" placeholder="vide = pointillés"></div>
     <div class="f"><label for="s_paper">Format d'impression par défaut</label><select id="s_paper">
       <option value="a5">A5 (148 × 210 mm) : demi-feuille, recommandé</option>
       <option value="a4">A4 (210 × 297 mm)</option></select></div>
     <div class="f"><label for="s_logo">Logo de la feuille imprimée</label><select id="s_logo">
-      ${CS ? '<option value="regional">Bandeau Direction Régionale (N&amp;B)</option>' : ''}
+      <option value="msps">Logo MSPS + texte de l'en-tête (N&amp;B), recommandé</option>
+      ${CS ? '<option value="regional">Bandeau Direction Régionale avec armoiries (N&amp;B)</option>' : ''}
       <option value="embleme">Emblème MSPS, discret (N&amp;B)</option>
       <option value="bandeau">Bandeau trilingue MSPS (N&amp;B)</option>
       <option value="none">Aucun logo (texte seul)</option></select></div>
@@ -272,7 +270,7 @@ document.body.insertAdjacentHTML('beforeend', `
     <span><kbd>U</kbd> · <kbd>F</kbd></span><span>Basculer URGENT · Basculer le format A5 / A4</span>
     <span><kbd>P</kbd> · <kbd>C</kbd> · <kbd>X</kbd></span><span>Imprimer · Copier le texte · Nouvelle demande</span>
     <span><kbd>B</kbd></span><span>Enregistrer la sélection comme bilan personnel</span>
-    <span><kbd>,</kbd> · <kbd>?</kbd></span><span>En-tête et prescripteur · Cette aide</span>
+    <span><kbd>,</kbd> · <kbd>?</kbd></span><span>En-tête de la feuille · Cette aide</span>
   </div></div>
   <div class="df"><button class="btn pri" value="ok">Fermer <span class="k">Échap</span></button></div>
 </form></dialog>
@@ -391,8 +389,8 @@ function renderSel() {
     : `<div class="ph">Tapez <kbd>/</kbd> puis le nom d'un examen, ou choisissez un bilan type (<kbd>Alt 1</kbd>…).</div>`;
 }
 function renderNotice() {
-  const need = !store.get('s_etab', '') && !store.get('s_med', '');
-  $('cfgNotice').innerHTML = need ? `<div class="notice">En-tête non configuré. <a id="cfgLink">Renseigner ${CS ? 'le centre de santé' : "l'établissement"} et le prescripteur</a> (<kbd>,</kbd>) — une seule fois sur ce poste.</div>` : '';
+  const need = !store.get('s_etab', '');
+  $('cfgNotice').innerHTML = need ? `<div class="notice">En-tête non configuré. <a id="cfgLink">Renseigner ${CS ? 'le centre de santé' : "l'établissement"} </a> (<kbd>,</kbd>) — une seule fois sur ce poste.</div>` : '';
   const l = $('cfgLink'); if (l) l.onclick = openSettings;
 }
 function renderBar() {
@@ -445,12 +443,13 @@ function newRequest(force) {
 const syncUrg = () => $('urgL').classList.toggle('on', $('p_urg').checked);
 
 /* ---------- settings ---------- */
-const SETS = ['s_region', 's_deleg', 's_etab', 's_svc', 's_lieu', 's_med', 's_logo', 's_paper'].filter(id => $(id));
+if (store.get('logo_v', 0) < 2) { store.set('s_logo', 'msps'); store.set('logo_v', 2); }   // one-time switch to the MSPS logo (user request)
+const SETS = ['s_region', 's_deleg', 's_etab', 's_svc', 's_lieu', 's_logo', 's_paper'].filter(id => $(id));
 SETS.forEach(id => {
   const v = store.get(id, null);
   if (v !== null) $(id).value = v;
   else if (id === 's_region') $(id).value = '6';             // Marrakech-Safi
-  if (id === 's_logo' && !$(id).value) $(id).value = CS ? 'regional' : 'embleme';
+  if (id === 's_logo' && !$(id).value) $(id).value = 'msps';
   if (id === 's_paper' && !$(id).value) $(id).value = 'a5';
   ['change', 'input'].forEach(ev => $(id).addEventListener(ev, () => { store.set(id, $(id).value); renderNotice(); renderFmt(); }));
 });
@@ -463,7 +462,12 @@ const faitDate = () => { const d = val('p_date'); return d ? '<b>' + fdate(d) + 
 function buildSheet() {
   const logo = $('s_logo').value, byC = groupSel();
   let head;
-  if (CS) {
+  if (logo === 'msps') {        // MSPS logo left, administrative text + date right (no coat of arms)
+    const r = RG[+($('s_region') || {}).value] || { name: '' };
+    const lines = (CS ? [r.name && 'Direction Régionale ' + r.name, val('s_deleg'), val('s_etab')] : [val('s_etab'), val('s_svc')]).filter(Boolean).map(esc);
+    const meta = [`Date : ${faitDate()}`, val('p_heure') && 'Heure de prélèvement : ' + esc(val('p_heure')), !CS && val('p_ip') && 'N° dossier : <b>' + esc(val('p_ip')) + '</b>'].filter(Boolean);
+    head = `<div class="sh-head sh-msps"><img src="${LOGO.msps}" alt="Ministère de la Santé et de la Protection Sociale"><div class="sh-adm2"><b>Royaume du Maroc</b>${lines.map(l => '<br>' + l).join('')}<div class="sh-date">${meta.join('<br>')}</div></div></div>`;
+  } else if (CS) {
     const r = RG[+$('s_region').value] || RG[0] || { name: '', img: '' };
     const img = logo === 'regional' ? r.img : logo === 'bandeau' ? LOGO.bandeau : logo === 'embleme' ? LOGO.embleme : '';
     const lines = [val('s_deleg'), val('s_etab')].filter(Boolean).map(esc).join('<br>');
@@ -489,7 +493,7 @@ function buildSheet() {
     <div class="sh-rc"><b>Renseignements cliniques :</b> ${esc(val('p_rc'))}</div>
     <div class="sh-list">${list}</div>
     ${val('p_autres') ? `<div class="sh-other"><b>Autres examens :</b>\n${esc(val('p_autres'))}</div>` : ''}
-    <div class="sh-foot"><div class="fait"><p>Fait à : ${val('s_lieu') ? '<b>' + esc(val('s_lieu')) + '</b>' : '..................................'}</p><p>le ${faitDate()}</p><p>Médecin prescripteur : ${val('s_med') ? '<b>' + esc(val('s_med')) + '</b>' : '..............................'}</p></div><div class="sig">Cachet et signature</div></div>`;
+    <div class="sh-foot"><div class="fait"><p>Fait à : ${val('s_lieu') ? '<b>' + esc(val('s_lieu')) + '</b>' : '..................................'}</p><p>le ${faitDate()}</p></div><div class="sig">Cachet et signature</div></div>`;
 }
 /* paper format: A5 by default, A4 on demand or automatically when the list doesn't fit one A5 page */
 const PAGE = { a5: { size: 'A5', mv: 8, mh: 9, w: 148, h: 210 }, a4: { size: 'A4', mv: 12, mh: 13, w: 210, h: 297 } };
@@ -541,7 +545,6 @@ function asText() {
   L.push('');
   Object.entries(groupSel()).forEach(([c, its]) => { L.push(c.toUpperCase() + ' :'); its.forEach(x => L.push('- ' + x.label)); L.push(''); });
   if (val('p_autres')) L.push('AUTRES :\n' + val('p_autres'));
-  if (val('s_med')) L.push('\n' + val('s_med'));
   return L.join('\n').trim();
 }
 async function copyText() {

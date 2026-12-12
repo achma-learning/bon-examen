@@ -8,7 +8,7 @@
 
 ## What it is
 
-A lab request form you fill in with your keyboard. Search the 529 exams of the ERP Esculape catalogue, add a whole "bilan type" in one keystroke, and print a black-and-white sheet with the official ministry or regional header. It prints on **A5** (half a sheet) by default and switches to A4 by itself when the list is too long for one A5 page.
+A lab request form you fill in with your keyboard. Search the 529 exams of the ERP Esculape catalogue, add a whole "bilan type" in one keystroke, and print a black-and-white sheet with the MSPS logo and your centre's header. It prints on **A5** (half a sheet) by default and switches to A4 by itself when the list is too long for one A5 page.
 
 It's built for doctors in *centres de santé* first: common primary-care exams are listed on top, and there are ready-made bilans for prenatal care, HTA follow-up and tuberculosis. A CHU/hospital mode adds file number, bed and sampling time.
 
@@ -46,7 +46,7 @@ Printing tip: put A5 paper in the printer (or a tray set to A5). The page size i
 
 Handy keys: `/` search · `↑↓` move · `Shift+Enter` add and keep searching · `Backspace` (empty search) removes the last exam · `Ctrl+Z` undo · `U` urgent · `,` header settings · `?` every shortcut.
 
-The first time, press `,` to fill in your region, delegation, centre and prescriber name. It's saved on that computer, along with your own bilans (`B` saves the current selection). If the page is closed by accident, the request in progress comes back.
+The first time, press `,` to fill in your region, delegation and centre. The doctor's name isn't printed: your stamp (*cachet*) in the signature box covers it. It's saved on that computer, along with your own bilans (`B` saves the current selection). If the page is closed by accident, the request in progress comes back.
 
 ## Why I built this
 

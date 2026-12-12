@@ -189,7 +189,7 @@ aside.order h3{margin:10px 0 5px}
 .sh-urg{display:inline-block;border:1.5pt solid #000;padding:1px 8px;font-size:11pt;margin-left:8px;vertical-align:middle}
 .sh-pat{display:grid;grid-template-columns:2fr 1fr 1fr;gap:3px 14px;border:.8pt solid #000;padding:5px 8px;font-size:10pt}
 .sh-pat i{font-style:normal;font-weight:700}
-.sh-rc{border:.8pt solid #000;border-top:none;padding:4px 8px;font-size:10pt;min-height:10mm}
+.sh-rc{border:.8pt solid #000;border-top:none;padding:4px 8px;font-size:10pt;min-height:24mm}
 .sh-list{columns:2;column-gap:8mm;margin-top:8px}
 .sh-cat{break-inside:avoid-column;margin-bottom:5px}
 .sh-cat h4{font-size:9.5pt;margin:0 0 1px;text-transform:uppercase;border-bottom:.6pt solid #000}
@@ -200,6 +200,14 @@ aside.order h3{margin:10px 0 5px}
 .sh-foot{display:flex;justify-content:space-between;align-items:flex-start;margin-top:16px;font-size:10.5pt;break-inside:avoid;page-break-inside:avoid}
 .sh-foot .fait p{margin:0 0 4mm}
 .sh-foot .sig{border:.8pt solid #000;width:75mm;height:32mm;padding:3px 6px;font-size:9pt;text-align:center}
+
+/* MSPS header: logo left, admin text right */
+.sh-msps{align-items:center}
+.sh-msps>img{height:16mm;width:auto}
+.sh-adm2{text-align:right;font-size:9.5pt;line-height:1.35}
+.sh-adm2 .sh-date{margin-top:3px}
+#sheet.a5 .sh-msps>img{height:11mm}
+#sheet.a5 .sh-adm2{font-size:7.5pt}
 
 /* A5 (148 × 210 mm): same layout, ~80 % scale */
 #sheet.a5{font-size:8.5pt;line-height:1.22}
@@ -215,7 +223,7 @@ aside.order h3{margin:10px 0 5px}
 #sheet.a5 .sh-title{font-size:11pt;margin:5px 0 4px}
 #sheet.a5 .sh-urg{font-size:9pt;padding:0 6px;margin-left:6px;border-width:1.2pt}
 #sheet.a5 .sh-pat{gap:2px 8px;padding:3px 6px;font-size:8.5pt}
-#sheet.a5 .sh-rc{padding:3px 6px;font-size:8.5pt;min-height:7mm}
+#sheet.a5 .sh-rc{padding:3px 6px;font-size:8.5pt;min-height:16mm}
 #sheet.a5 .sh-list{column-gap:5mm;margin-top:5px}
 #sheet.a5 .sh-cat{margin-bottom:3px}
 #sheet.a5 .sh-cat h4,#sheet.a5 .sh-cat .g{font-size:7.5pt}
