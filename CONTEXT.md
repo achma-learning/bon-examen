@@ -27,6 +27,7 @@ _Last synced: 2026-12-12 @ 6b6b2c6_
   - Pregnancy: arrêté n° 2519-05 (5 Sept 2005). 4 CPN: CPN1 before end of 3rd month (12–15 SA), CPN2 24–28 SA, CPN3 32–34 SA, CPN4 36–38 SA (WHO: 8). CPN1 bilan: écho, groupage ABO Rh, rubéole, toxoplasmose, VDRL-TPHA, glycémie, hémoglobinémie, albuminurie; VIH systematic after consent; RAI if Rh−. CPN2: écho, NFS, glycémie, Ag HBs. CPN3: second-line as needed. CPN4: écho, scano-pelvimétrie if needed. First visit late → all previous bilans too.
   - Tuberculosis (PNLAT, guide 2020, PSN TB 2024-2030): signs > 15 days; first line = chest X-ray + Xpert MTB/RIF (also detects rifampicin resistance).
   - Context: a CS niveau 1 has no lab; CS niveau 2 does basic biology for pregnant women and chronic patients. So CS1 bons go to an outside lab, which is why the printed bon matters.
+- **[sahha.ma/bilan-sante](https://sahha.ma/bilan-sante)**: Moroccan health site with a "bilan de santé" page, added by the user as a source (2026-12-17) for check-up bilans types and a downloadable PDF summary. _Content not yet captured_: the site sits behind a Cloudflare bot challenge (HTTP 403 "Just a moment...") and automated fetching was refused on 2026-12-17. Read it in a browser, or ask the user to paste the page text, before using it for `RECO`/`PRESETS`. Treat it as secondary to Moroccan national protocols and RecoMédicales until its sourcing is checked.
 - `docs/cim11/`: WHO CIM-11 / ICD-11 PDFs (see §4).
 
 ## 4. Code Map (The Important Files Only)
