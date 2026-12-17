@@ -138,6 +138,17 @@ const CS_PRESETS = [
 const CPN1 = [['TRANSFUSION', 'GROUPAGE ABO RH1'], ['BILAN HEMATOLOGIE', 'Numération formule sanguine'], ['Glycémies', 'Glycémie à jeûn'],
   ['Sérologie de la Rubéole', 'Ac anti virus de la Rubéole IgG'], ['Sérologie Toxoplasmose', 'TOXOPLASMOSE (IgG)'], ['Sérologie Toxoplasmose', 'TOXOPLASMOSE (IgM)'],
   ['Sérologie Syphilitique (sang)', 'VDRL qualitatif'], ['Sérologie Syphilitique (sang)', 'TPHA qualitatif'], ['Protéines Urinaires', 'Protéinurie Urinaire']];
+/* age check-ups (Sahha "bilan de santé par âge", secondary source, see docs/sources/sahha-bilan-sante.md): lab parts only, the rest goes to "Autres examens" */
+const SAHHA = 'https://sahha.ma/bilan-sante';
+const NFS_ = [['BILAN HEMATOLOGIE', 'Numération formule sanguine']], GAJ = [['Glycémies', 'Glycémie à jeûn']], A1C = [['Glycémies', 'HbA1c']];
+const LIPID = [['Bilan Lipidique', 'Cholestérol total'], ['Bilan Lipidique', 'Triglycérides'], ['Bilan Lipidique', 'Cholestérol HDL'], ['Bilan Lipidique', 'Cholestérol LDLc']];
+const IONO = [['Ionogramme', 'Sodium'], ['Ionogramme', 'Potassium'], ['Ionogramme', 'Chlorures'], ['Ionogramme', 'Bicarbonate']];
+const REIN = [['Créatinine', 'Créatinine'], ['Bilan Rénal', 'Clairance de créatinine/MDRD']];
+const FOIE = [['Bilan Hépatique', 'TRANSAMINASES O (TGO=ASAT)'], ['Bilan Hépatique', 'TRANSAMINASES P (TGP=ALAT)'], ['Bilan Hépatique', 'GGT']];
+const TSH = [['Thyroïde', 'TSH us']], PSA = [['Marqueurs Tumoraux 1', 'PSA total']], SANGSELLES = [['Examen des selles', 'Recherche de sang dans les selles']];
+const IST = [['Sérologie du VIH 1+2', 'Serologie VIH (1/2)'], ["Sérologie de l'Hépatite B", 'Ag HBs'], ["Sérologie de l'Hépatite C", 'Ac anti HCV'],
+  ['Sérologie Syphilitique (sang)', 'TPHA qualitatif'], ['Sérologie Syphilitique (sang)', 'VDRL qualitatif']];
+const AGE_NOTE = ' Hors biologie (consultations, dentaire, vaccins, auto-examen) : voir la fiche Sahha. Source secondaire : les programmes nationaux priment.';
 /* Recommendation-based bilans (source: RecoMédicales, or a Moroccan national protocol when `ref` is set). They replace the generic catalogue preset of the same topic.
  * items = always · opt = depends on the patient (asked when applying) · autres = non-lab exams → "Autres examens" · rc = clinical note */
 const RECO = [
@@ -230,6 +241,71 @@ const RECO = [
           ['Annalyses Immunologiques par technique ELISA', 'Anticorps anti-transglutaminase IgA'], ['Immunoglobulines', 'IgA totales']] },
     ],
     rc: 'Diabète de type 1' },
+  { name: 'Check-up 18-29 ans', src: SAHHA, by: 'Sahha',
+    note: "Jeune adulte. Bilan sanguin de base (NFS, glycémie, cholestérol) tous les 3 à 5 ans. Dépistage IST en début de vie sexuelle puis selon les risques. Frottis tous les 3 ans dès 25 ans." + AGE_NOTE,
+    items: [...NFS_, ...GAJ, ['Bilan Lipidique', 'Cholestérol total']],
+    opt: [
+      { when: 'début de vie sexuelle ou conduite à risque', show: 'dépistage IST (VIH, VHB, VHC, syphilis)', items: IST },
+      { when: 'femme de 25 ans ou plus, dernier frottis il y a plus de 3 ans', show: 'frottis cervico-vaginal', text: 'Frottis cervico-vaginal' },
+    ],
+    rc: 'Check-up systématique (18-29 ans)' },
+  { name: 'Check-up 30-39 ans', src: SAHHA, by: 'Sahha',
+    note: "Bilan lipidique complet tous les 3 à 5 ans. Glycémie à jeun tous les 3 ans (+ HbA1c si risque). TSH tous les 5 ans. IST : annuel si multipartenaires. Frottis tous les 3 ans." + AGE_NOTE,
+    items: [...LIPID, ...GAJ],
+    opt: [
+      { when: 'facteur de risque de diabète', show: 'HbA1c', items: A1C },
+      { when: 'dernière TSH il y a plus de 5 ans', show: 'TSH', on: true, items: TSH },
+      { when: 'multipartenaires', show: 'dépistage IST (VIH, VHB, VHC, syphilis)', items: IST },
+      { when: 'homme, projet parental', show: 'spermogramme', items: [['SPERMOGRAMME', 'SPERMOGRAMME']] },
+      { when: 'femme, dernier frottis il y a plus de 3 ans', show: 'frottis cervico-vaginal', text: 'Frottis cervico-vaginal' },
+      { when: 'femme, symptômes ou avant une grossesse', show: 'échographie pelvienne', text: 'Échographie pelvienne' },
+    ],
+    rc: 'Check-up systématique (30-39 ans)' },
+  { name: 'Check-up 40-49 ans', src: SAHHA, by: 'Sahha',
+    note: "ECG dès 40 ans puis tous les 2 à 3 ans. Lipides, créatinine + DFG, ASAT/ALAT/GGT tous les 2 à 3 ans ; glycémie + HbA1c tous les 2 ans. Sang occulte dans les selles tous les 2 ans dès 45 ans. Mammographie tous les 2 ans dès 45-50 ans. PSA seulement si antécédents familiaux (décision partagée)." + AGE_NOTE,
+    items: [...LIPID, ...GAJ, ...A1C, ...REIN, ...FOIE],
+    autres: [{ text: 'ECG de repos', on: true }],
+    opt: [
+      { when: '45 ans ou plus', show: 'recherche de sang dans les selles', items: SANGSELLES },
+      { when: 'homme de 45-50 ans avec antécédents familiaux', show: 'PSA (+ toucher rectal)', items: PSA },
+      { when: 'femme de 45-50 ans ou plus', show: 'mammographie de dépistage', text: 'Mammographie bilatérale de dépistage' },
+      { when: 'femme, dernier frottis il y a plus de 3 ans', show: 'frottis cervico-vaginal', text: 'Frottis cervico-vaginal' },
+      { show: "fond d'œil", text: "Fond d'œil" },
+    ],
+    rc: 'Check-up systématique (40-49 ans)' },
+  { name: 'Check-up 50-59 ans', src: SAHHA, by: 'Sahha',
+    note: "Bilan sanguin complet (NFS, ionogramme, glycémie, lipides, rein, foie) 1 fois par an. ECG tous les 2 ans. TSH tous les 3 à 5 ans. Coloscopie à 50 ans puis tous les 5 à 10 ans, ou sang occulte tous les 2 ans. PSA tous les 1 à 2 ans selon le risque (décision partagée). FSH/LH/œstradiol seulement si utile : le diagnostic de ménopause après 45 ans est clinique." + AGE_NOTE,
+    items: [...NFS_, ...IONO, ...GAJ, ...LIPID, ...REIN, ...FOIE],
+    autres: [{ text: 'ECG', on: true }],
+    opt: [
+      { when: 'dernière TSH il y a plus de 3 à 5 ans', show: 'TSH', items: TSH },
+      { when: 'pas de coloscopie de dépistage', show: 'recherche de sang dans les selles', items: SANGSELLES },
+      { when: 'homme, selon le risque', show: 'PSA', items: PSA },
+      { when: 'femme, ménopause', show: 'FSH, LH, œstradiol', items: [['Fertilité', 'FSH'], ['Fertilité', 'LH'], ['Fertilité', '17 B Oestradiol']] },
+      { show: 'coloscopie de dépistage', text: 'Coloscopie de dépistage' },
+      { when: 'femme', show: 'mammographie bilatérale', text: 'Mammographie bilatérale' },
+      { when: 'femme, dernier frottis il y a plus de 3 ans', show: 'frottis cervico-vaginal', text: 'Frottis cervico-vaginal' },
+      { when: 'femme de 55 ans ou plus', show: 'densitométrie osseuse', text: 'Densitométrie osseuse' },
+      { when: 'fumeur', show: 'spirométrie', text: 'Spirométrie (EFR)' },
+    ],
+    rc: 'Check-up systématique (50-59 ans)' },
+  { name: 'Check-up 60-74 ans', src: SAHHA, by: 'Sahha',
+    note: "Bilan sanguin complet 1 à 2 fois par an (Sahha ne le détaille pas : mêmes examens qu'à 50-59 ans). ECG + échocardiographie chaque année. Coloscopie tous les 10 ans jusqu'à 75 ans. Mammographie tous les 2 ans jusqu'à 74 ans. Densitométrie tous les 2 à 3 ans. PSA annuel jusqu'à 70 ans (décision partagée)." + AGE_NOTE,
+    items: [...NFS_, ...IONO, ...GAJ, ...LIPID, ...REIN, ...FOIE],
+    autres: [{ text: 'ECG', on: true }, { text: 'Échocardiographie transthoracique (ETT)', on: true }],
+    opt: [
+      { when: 'homme de moins de 70 ans', show: 'PSA', items: PSA },
+      { when: 'dernière coloscopie il y a plus de 10 ans', show: 'coloscopie', text: 'Coloscopie' },
+      { when: 'femme', show: 'mammographie', text: 'Mammographie bilatérale' },
+      { show: 'densitométrie osseuse', text: 'Densitométrie osseuse' },
+      { show: 'audiométrie', text: 'Audiométrie' },
+    ],
+    rc: 'Check-up systématique (60-74 ans)' },
+  { name: 'Check-up 75 ans et +', src: SAHHA, by: 'Sahha',
+    note: "Bilan sanguin + fonction rénale tous les 6 mois (doses des médicaments, polypharmacie). Évaluation gériatrique, cognitive et nutritionnelle (MNA) : cliniques. Densitométrie tous les 2 ans si antécédent de fracture." + AGE_NOTE,
+    items: [...NFS_, ...IONO, ...GAJ, ...REIN],
+    opt: [{ when: 'antécédent de fracture', show: 'densitométrie osseuse', text: 'Densitométrie osseuse' }],
+    rc: 'Check-up systématique (75 ans et plus)' },
 ];
 const order = CS ? ['Diabète type 2 : bilan annuel', 'Dyslipidémie : bilan', 'Bilan thyroïdien', 'Bilan d\'anémie', 'Bilan inflammatoire / infectieux', 'Sérologies virales (VHB, VHC, VIH, syphilis)', 'Bilan rénal', 'Bilan hépatique complet'] : [];
 const BASE = PRESETS.map(p => RECO.find(r => r.replaces === p.name) || p).sort((a, b) => {
@@ -549,11 +625,11 @@ function assistHTML() {
     const r = rows.push({ t: 'preset', p }) - 1, lab = id => SHORT[BYID[id].label] || BYID[id].label;
     const n = p.ids.length, nopt = (p.opt || []).length + (p.autres || []).length;
     return `<div class="it card${p.src || p.ref ? ' reco' : ''}" data-r="${r}">${i < 9 ? `<kbd>${i + 1}</kbd>` : '<span class="nk"></span>'}<div>
-      <b>${esc(p.name)}</b><small>${n} examen${n > 1 ? 's' : ''}${nopt ? ` + ${nopt} selon le contexte` : ''}${p.src ? ' · RecoMédicales' : p.ref ? ' · Protocole national' : ''}${p.mine ? ' · personnel' : ''}</small>
+      <b>${esc(p.name)}</b><small>${n} examen${n > 1 ? 's' : ''}${nopt ? ` + ${nopt} selon le contexte` : ''}${p.src ? ' · ' + (p.by || 'RecoMédicales') : p.ref ? ' · Protocole national' : ''}${p.mine ? ' · personnel' : ''}</small>
       <span class="ex">${esc(p.ids.slice(0, 6).map(lab).join(', '))}${n > 6 ? '…' : ''}</span></div></div>`;
   };
   return `<div class="steps" id="steps">${stepsHTML()}</div>
-    <div class="vhead"><h2>Choisissez un bilan type</h2><span>Les bilans guidés (RecoMédicales, protocoles nationaux) demandent le contexte avant d'ajouter.</span></div>
+    <div class="vhead"><h2>Choisissez un bilan type</h2><span>Les bilans guidés (RecoMédicales, protocoles nationaux, check-up par âge) demandent le contexte avant d'ajouter.</span></div>
     <div class="cards">${allPresets().map(card).join('')}</div>${findHint}`;
 }
 function setView(v, quiet) {
@@ -622,7 +698,7 @@ function openPresetDialog(p) {
     ...(p.rc ? [{ k: 'rc', on: !val('p_rc'), html: `Renseignements cliniques : « ${esc(p.rc)} »` }] : []),
   ];
   $('dPre').querySelector('.dh b').textContent = p.name;
-  $('dPreBody').innerHTML = `${p.note ? `<p class="pnote">${esc(p.note)}${p.src ? ` <a href="${esc(p.src)}" target="_blank" rel="noopener">RecoMédicales ↗</a>` : p.ref ? ` <i>Source : ${esc(p.ref)}.</i>` : ''}</p>` : ''}
+  $('dPreBody').innerHTML = `${p.note ? `<p class="pnote">${esc(p.note)}${p.src ? ` <a href="${esc(p.src)}" target="_blank" rel="noopener">${esc(p.by || 'RecoMédicales')} ↗</a>` : p.ref ? ` <i>Source : ${esc(p.ref)}.</i>` : ''}</p>` : ''}
     <div class="pbase"><b>Toujours (${p.ids.length}) :</b> ${p.ids.map(lab).map(esc).join(', ')}</div>
     <div class="popts">${boxes.map((b, i) => `<label><input type="checkbox" data-k="${b.k}" ${b.on ? 'checked' : ''}><kbd>${i + 1}</kbd><span>${b.html}</span></label>`).join('')}</div>`;
   $('dPre').showModal();
